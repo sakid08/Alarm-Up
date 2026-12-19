@@ -1,0 +1,106 @@
+<resources>
+    <string name="app_name">Alarm Up</string>
+    <string name="alarms">Alarmas</string>
+    <string name="sounds">Sonidos</string>
+    <string name="vibration">Vibraciones</string>
+    <string name="history">Historial</string>
+    <string name="settings">Ajustes</string>
+    <string name="defaults">Predeterminados de alarmas</string>
+    <string name="intensity">Intensidad de vibración</string>
+    <string name="appearance">Apariencia</string>
+    <string name="permissions">Permisos</string>
+    <string name="backup">Copia de seguridad</string>
+    <string name="pending">Pendiente de Fase %1$d</string>
+    <string name="loading">Cargando…</string>
+    <string name="error">No se pudo cargar el contenido</string>
+    <string name="back">Volver</string>
+    <string name="disabled">Desactivada</string>
+    <string name="enabled">Activada</string>
+    <string name="skip">Omitida</string>
+    <string name="undo">Deshacer</string>
+    <string name="snoozed">Pospuesta hasta %1$s</string>
+    <string name="cancel">Cancelar</string>
+    <string name="save">Guardar</string>
+    <string name="advanced">Opciones avanzadas</string>
+    <string name="label">Nombre</string>
+    <string name="vibrate">Vibración</string>
+    <string name="snooze">Posponer</string>
+    <string name="stop">Detener</string>
+    <string name="favorite">Favorito</string>
+    <string name="play">Reproducir</string>
+    <string name="pause">Pausar</string>
+    <string name="try_pattern">Probar patrón</string>
+    <string name="pattern">Patrón de vibración</string>
+    <string name="add">Crear alarma</string>
+    <string name="preview_label">Trabajo</string>
+    <string name="preview_sound">Aurora</string>
+    <string name="preview_time">06:30</string>
+    <string name="preview_length">0:24 · WAV</string>
+    <string name="preview_days">Lunes a viernes</string>
+    <string name="preview_pattern">Pulso</string>
+    <string name="preview_event">Alarma detenida</string>
+    <string name="volume">Volumen</string>
+    <string name="example_warning">El volumen de alarmas está en cero</string>
+    <string name="blue">Azul</string>
+    <string name="purple">Morado</string>
+    <string name="lime">Verde lima</string>
+    <string name="teal">Turquesa</string>
+    <string name="orange">Naranja</string>
+    <string name="pink">Rosa</string>
+    <string name="red">Rojo</string>
+    <string name="indigo">Índigo</string>
+    <string-array name="weekdays">
+        <item>Lunes</item>
+        <item>Martes</item>
+        <item>Miércoles</item>
+        <item>Jueves</item>
+        <item>Viernes</item>
+        <item>Sábado</item>
+        <item>Domingo</item>
+    </string-array>
+    <string-array name="day_letters">
+        <item>L</item>
+        <item>M</item>
+        <item>X</item>
+        <item>J</item>
+        <item>V</item>
+        <item>S</item>
+        <item>D</item>
+    </string-array>
+    <string name="active_alarm">Alarma activa</string>
+    <string name="alarm_failure">No se pudo iniciar la alarma. Revisa los permisos.</string>
+    <string name="exact_missing">Sin acceso a alarmas exactas. Las alarmas bloqueadas se reprogramarán al recuperarlo.</string>
+    <string name="notice_missing">Las notificaciones están desactivadas. Abre Alarm Up para detener una alarma.</string>
+    <string name="full_missing">Pantalla completa desactivada. Usa la notificación para detener la alarma.</string>
+    <string name="blocked">Bloqueada por permisos</string>
+    <string name="unscheduled">No se pudo programar. Vuelve a intentarlo.</string>
+    <string name="saved_off">Alarma guardada desactivada. Concede acceso a alarmas exactas y actívala.</string>
+    <string name="expired">Elige una fecha y hora futuras.</string>
+    <string name="stale">La alarma cambió. Revisa sus datos antes de editarla.</string>
+    <string name="problem">No se pudieron procesar los cambios.</string>
+    <string name="retry">Reintentar</string>
+    <string name="exact_explain">Android necesita acceso a alarmas exactas para avisarte a la hora elegida. Si continúas sin concederlo, la alarma nueva quedará desactivada.</string>
+    <string name="notice_explain">Permite las notificaciones para ver y detener una alarma sin abrir la aplicación.</string>
+    <string name="proceed">Continuar</string>
+    <string name="later">Ahora no</string>
+    <string name="edit_alarm">Editar alarma</string>
+    <string name="duplicate">Duplicar</string>
+    <string name="delete_alarm">Eliminar</string>
+    <string name="delete_confirm">¿Eliminar esta alarma?</string>
+    <string name="discard">Descartar</string>
+    <string name="discard_confirm">¿Descartar los cambios?</string>
+    <string name="choose_date">Fecha específica</string>
+    <string name="clear_date">Quitar fecha</string>
+    <string name="once">Una vez</string>
+    <string name="today">Hoy</string>
+    <string name="tomorrow">Mañana</string>
+    <string name="next_alarm">Próxima alarma</string>
+    <string name="remaining">Suena en %1$d h %2$d min</string>
+    <string name="no_alarms">Crea tu primera alarma</string>
+    <string name="select_time">Elegir hora</string>
+    <string name="switch_input">Cambiar entre reloj y teclado</string>
+    <string name="accept">Aceptar</string>
+    <string name="more">Más opciones</string>
+    <string name="no_next">Sin alarmas programadas</string>
+    <string name="alarm_time">%1$s · %2$s</string>
+</resources>
