@@ -13,6 +13,10 @@ interface AlarmRepository {
     suspend fun delete(id: Long)
     suspend fun due(at: Long): List<AlarmTrigger>
     suspend fun pending(id: Long): Pair<AlarmTrigger, String>?
+    suspend fun reservations(): List<AlarmTrigger>
+    suspend fun reserve(trigger: AlarmTrigger, zone: String)
+    suspend fun writeSnooze(alarm: Alarm, zone: String)
+    suspend fun sound(id: Long): String?
     suspend fun claim(trigger: AlarmTrigger): Boolean
     suspend fun orphans(): List<ActiveAlarm>
     suspend fun record(active: ActiveAlarm, type: HistoryEventType, reason: HistoryReason? = null)

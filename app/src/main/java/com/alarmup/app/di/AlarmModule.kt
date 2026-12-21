@@ -6,7 +6,7 @@ import com.alarmup.app.domain.repository.AlarmRepository
 import com.alarmup.app.domain.time.TimeZoneProvider
 import com.alarmup.app.system.scheduler.*
 import com.alarmup.app.system.permission.PermissionManager
-import com.alarmup.app.system.playback.Media3AudioPlayer
+import com.alarmup.app.system.playback.*
 import dagger.*
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -19,6 +19,9 @@ abstract class AlarmModule {
     @Binds abstract fun engine(impl: AlarmScheduler): AlarmEngine
     @Binds abstract fun gateway(impl: AlarmClockGatewayImpl): AlarmClockGateway
     @Binds abstract fun permissions(impl: PermissionManager): PermissionChecker
+    @Binds abstract fun focus(impl: AndroidAudioFocus): AudioFocus
+    @Binds abstract fun vibrator(impl: VibrationManager): VibratorGateway
+    @Binds abstract fun elapsed(impl: AndroidPlaybackTime): PlaybackTime
     @Binds abstract fun player(impl: Media3AudioPlayer): AudioPlayer
     @Binds abstract fun repository(impl: AlarmRepositoryImpl): AlarmRepository
 

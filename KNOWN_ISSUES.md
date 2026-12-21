@@ -27,11 +27,15 @@ Errores, limitaciones y riesgos del proyecto. Se revisa **al cerrar cada fase**.
 | L-06 | Las ocurrencias que pasan con el dispositivo apagado no suenan; se registran como `MISSED` | D-17 |
 | L-07 | Los emuladores no reproducen Doze ni las políticas de fabricantes; no sustituyen las pruebas en teléfono real | Pruebas |
 | L-08 | Formatos de audio admitidos dependen del dispositivo y de Media3 | D-16 |
+| L-10 | Android puede ocultar llamadas o no emitir un cambio de foco coincidente con el modo telefónico. No se identifica con certeza una llamada por una pérdida transitoria. El [callback telefónico](https://developer.android.com/reference/android/telephony/TelephonyCallback.CallStateListener) requiere READ_PHONE_STATE, excluido del proyecto. | D-12 |
+| L-11 | Si Android deniega el foco o fallan todas las fuentes, puede quedar solo la vibración si está habilitada. El plazo sigue corriendo. | D-11, D-12 |
 | L-09 | En un teléfono nuevo las alarmas se recuperan solo importando el ZIP. La exportación e importación estarán disponibles en la Fase 7. Los datos quedan excluidos de copias y transferencias automáticas. | D-23 |
 
 ---
 
 ## 2. Riesgos de diseño a verificar
+
+**Cierre de Fase 3 · 2026-12-20.** El usuario validó el motor de reproducción. Pasaron 23 pruebas unitarias y 12 instrumentadas. P-04 sigue abierta con gravedad S1. En el emulador temporal API 36.1 sin audio, la primera muestra con proceso abierto dio 883 ms hasta el receptor y 3906 ms internos. La repetición dio 484 ms y 3083 ms. Con PID ausente antes del disparo fueron 14909 ms y 6489 ms respectivamente. El primer intervalo incluye el arranque del proceso y la inyección hasta la marca del receptor. La transacción y preparación de la entrega hasta reprogramar ocuparon 178 ms en caliente y 1195 ms en frío desde roomStart. El emulador presentó varios ANR al arrancar. Las muestras no aíslan una causa ni determinan cuándo se oyó la alarma. Conservar D-09 y repetir en hardware.
 
 **Cierre de Fase 2 · 2026-12-19.** El usuario validó el motor. Pasaron 16 pruebas unitarias y 11 instrumentadas. Se comprobó la entrega de una alarma real en el emulador API 36.1, incluida la liberación del reproductor al detenerla. La validación general no aporta mediciones por dispositivo para cerrar P-04.
 
@@ -39,18 +43,18 @@ Errores, limitaciones y riesgos del proyecto. Se revisa **al cerrar cada fase**.
 
 | ID | Riesgo | Se verifica en | Estado |
 |---|---|---|---|
-| R-01 | Que un servicio en primer plano `mediaPlayback` iniciado desde una alarma sea bloqueado en alguna versión de Android | Fase 2 (dispositivo) | Arranque comprobado en emulador API 36.1 con actividad abierta. Pendiente teléfono en segundo plano. |
+| R-01 | Que un servicio en primer plano `mediaPlayback` iniciado desde una alarma sea bloqueado en alguna versión de Android | Fase 2 (dispositivo) | Arranque comprobado en emulador API 36.1 con proceso abierto y en frío. Pendiente teléfono en segundo plano. |
 | R-02 | Que `USE_EXACT_ALARM` no sea aceptado por la política de distribución elegida | Antes de publicar | Uso admitido, pendiente revisión de Play |
-| R-08 | Caída entre Room y programación Android | F2, simular fallo y reconciliar | Abierto |
-| R-09 | Posposición de ONCE perdida tras reinicio | F3, F0-03 | Abierto |
+| R-08 | Caída entre Room y programación Android | F2–3 | En F3 se probaron la recuperación de reservas y la reapertura de Room. Falta interrumpir el proceso real durante la programación. |
+| R-09 | Posposición de ONCE perdida tras reinicio | F3, F0-03 | Pruebas unitarias superadas para restauración, cancelación y vencimiento. Pendiente reinicio físico. |
 | R-10 | Entrega antigua o duplicada | F2–3, F0-04 y F0-05 | Comprobados en pruebas unitarias el orden inverso, la duplicación y la edición. Pendiente ensayo en dispositivo. |
-| R-11 | Sin aviso visible al denegar notificaciones y pantalla completa | F2–4, F0-06 | Abierto |
-| R-12 | Foco transitorio indistinguible de llamada | F3, teléfono real | Abierto |
+| R-11 | Sin aviso visible al denegar notificaciones y pantalla completa | F2–4, F0-06 | En F2 se añadió Detener al abrir la app durante una alarma activa. Queda comprobar en teléfono que se puede detener con ambos accesos denegados. |
+| R-12 | Foco transitorio indistinguible de llamada | F3, teléfono real | Se probó la distinción con foco simulado. Falta contrastar llamadas reales según el dispositivo (L-10). |
 | R-13 | Restauración parcial entre Room, archivos y DataStore | F7, F0-09 | En F1 se probaron las exclusiones automáticas de D-23. Queda verificar la recuperación al importar el ZIP. |
 | R-14 | Reconciliación durante disparo en tránsito | F2 | Gracia ordinaria de 60 s con reevaluación y reclamación transaccional. Pruebas unitarias superadas. Verificar en teléfono. |
 | R-03 | Que el *full-screen intent* sea revocado por el usuario o el sistema (Android 14+) | Fase 4 | Abierto |
-| R-04 | Condiciones de carrera entre dos disparos casi simultáneos | Fases 2–3 | Serialización y selección por ID probadas en F2. Falta comprobar en dispositivo y con posposiciones en F3. |
-| R-05 | Fuga de `ExoPlayer`, vibración o `WakeLock` tras interrupciones | Fase 3 | Abierto |
+| R-04 | Condiciones de carrera entre dos disparos casi simultáneos | Fases 2–3 | Pruebas unitarias superadas para coincidencias REGULAR/SNOOZE, reemplazo y acciones simultáneas. Pendiente contraste en teléfono. |
+| R-05 | Fuga de `ExoPlayer`, vibración o `WakeLock` tras interrupciones | Fase 3 | En el emulador se comprobó la liberación de ExoPlayer y WakeLock al detener desde la notificación. Falta verificar vibración e interrupciones en teléfono. |
 | R-06 | R8 elimina clases necesarias para Room, Hilt o Media3 en la compilación release | Fase 8 | Abierto |
 | R-07 | Cambio de horario de verano que haga sonar una alarma una hora antes o después | Fase 2 | Pruebas de hora inexistente, doble y cambio dinámico de zona superadas. Pendiente comprobar cambios en Android. |
 
@@ -62,7 +66,7 @@ Errores, limitaciones y riesgos del proyecto. Se revisa **al cerrar cada fase**.
 |---|---|---|---|---|---|---|
 | P-01 | S4 | 0–2 | Tras añadir Media3, Lint indica 11 GradleDependency y 3 NewerVersionAvailable. Sin errores ni NewApi. | Ejecutar `.\gradlew.bat lintDebug` | Gradle | Revisados en F2. Evaluar actualizaciones compatibles con SDK 37.1 por separado. |
 | P-02 | S3 | 1 | ANR de inicio durante la compilación y aviso de System UI en el emulador. | Ejecutar la instrumentación mientras compila Gradle. | Emulador API 36.1 | En observación. Las 7 pruebas pasaron tras compilar. El arranque en frío en teléfono real completó en 1123 ms. |
-| P-04 | S1 | 2 | En una ejecución, ExoPlayer se inicializó 5,183 s después de la hora programada. El registro no mide el inicio audible. | Repetir AlarmDeliveryTest con alarmSmoke=true en emulador aislado y cronometrar disparos reales con aplicación abierta, cerrada y dispositivo bloqueado. | Emulador API 36.1 bajo carga, sin salida de audio | Abierta al cierre de F2. Pendiente de contraste con tiempos de inicio del sonido en teléfono. |
+| P-04 | S1 | 2 | En una ejecución, ExoPlayer se inicializó 5,183 s después de la hora programada. El registro no mide el inicio audible. | Repetir AlarmDeliveryTest con alarmSmoke=true en emulador aislado y cronometrar disparos reales con aplicación abierta, cerrada y dispositivo bloqueado. | Emulador API 36.1 bajo carga, sin salida de audio | Abierta al cierre de F3. En API 36.1 se midieron 4,789 s y 3,567 s con proceso abierto y 21,398 s en frío hasta isPlaying. Falta medir sonido real y pantalla bloqueada en teléfono. |
 | P-03 | S3 | 1 | Android Studio intentó iniciar `com.example.alarmup/com.alarmup.app.MainActivity` tras cambiar el identificador. | Ejecutar `app` desde Android Studio tras la migración de paquete. | Android Studio y teléfono real | Arranque por ADB verificado con `com.alarmup.app/.MainActivity`. Sin confirmación de la repetición desde el IDE. Si reaparece, sincronizar Gradle y revisar la configuración de ejecución. |
 
 ---

@@ -181,6 +181,8 @@ Todo valor visual vive en `ui/theme`. **Nunca** se escriben colores, tamaños o 
 
 La pantalla más importante de la app. Se diseña para alguien medio dormido.
 
+Durante la Fase 3 la acción Posponer muestra los minutos efectivos y desaparece al agotar el límite. Si falla, la sesión sigue activa y muestra un aviso. La notificación ofrece Posponer cuando corresponde, Detener y Abrir. En Inicio la posposición se puede cancelar aunque el interruptor de una alarma única esté apagado. El aviso de volumen a cero se muestra en Inicio y en el editor.
+
 ```
 ┌─────────────────────────────────────────────┐
 │                                             │

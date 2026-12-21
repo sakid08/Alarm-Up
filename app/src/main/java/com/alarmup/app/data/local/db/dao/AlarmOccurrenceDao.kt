@@ -13,12 +13,18 @@ abstract class AlarmOccurrenceDao {
     @Query("SELECT * FROM alarm_occurrences WHERE state = 'PENDING' AND kind = 'REGULAR' AND alarmId = :id")
     abstract suspend fun pending(id: Long): AlarmOccurrenceEntity?
 
-    @Query("DELETE FROM alarm_occurrences WHERE alarmId = :id AND state = 'FINISHED' AND (revision != :revision OR scheduledFor < :at)")
-    abstract suspend fun prune(id: Long, revision: Long, at: Long)
+    @Query("DELETE FROM alarm_occurrences WHERE alarmId = :id AND kind = :kind AND state = 'FINISHED' AND (revision != :revision OR scheduledFor < :at)")
+    abstract suspend fun prune(id: Long, kind: TriggerKind, revision: Long, at: Long)
     @Query("DELETE FROM alarm_occurrences WHERE alarmId = :id AND kind = :kind AND state = 'PENDING'")
     abstract suspend fun cancelPending(id: Long, kind: TriggerKind)
 
-    @Insert protected abstract suspend fun insert(value: AlarmOccurrenceEntity)
+    @Query("SELECT * FROM alarm_occurrences WHERE state = 'RESERVED'")
+    abstract suspend fun reservations(): List<AlarmOccurrenceEntity>
+
+    @Query("DELETE FROM alarm_occurrences WHERE alarmId = :id AND state = 'RESERVED'")
+    abstract suspend fun discard(id: Long)
+
+    @Insert abstract suspend fun insert(value: AlarmOccurrenceEntity)
 
     @Transaction
     open suspend fun replacePending(value: AlarmOccurrenceEntity) {

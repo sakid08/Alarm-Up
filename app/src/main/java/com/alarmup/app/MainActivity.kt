@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
             AlarmUpTheme {
                 val current = home.active.collectAsStateWithLifecycle().value
                 if (current == null) AlarmUpNavHost()
-                else ActiveAlarmScreen(current, home.state.collectAsStateWithLifecycle().value.zone) { home.stop(current) }
+                else ActiveAlarmScreen(current, home.state.collectAsStateWithLifecycle().value.zone, { home.snooze(current) }) { home.stop(current) }
             }
         }
     }

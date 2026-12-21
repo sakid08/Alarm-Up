@@ -26,7 +26,7 @@ private enum class Panel { TIME, DATE, DELETE, DISCARD, MENU }
 @Composable
 fun AlarmEditorContent(
     editor: Editor, expired: Boolean, onChange: (AlarmDraft) -> Unit, onDismiss: () -> Unit,
-    onSave: () -> Unit, onDelete: (Alarm) -> Unit, onDuplicate: (Alarm) -> Unit,
+    onSave: () -> Unit, onDelete: (Alarm) -> Unit, onDuplicate: (Alarm) -> Unit, muted: Boolean = false,
 ) {
     val draft = editor.draft
     val original = editor.original
@@ -50,6 +50,7 @@ fun AlarmEditorContent(
                 }
             }
         }
+        if (muted) StatusBanner(stringResource(R.string.muted_alarm))
         TextButton(onClick = { panel = Panel.TIME }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text(draft.time.toString(), style = ClockStyle)
         }

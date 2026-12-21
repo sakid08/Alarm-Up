@@ -33,6 +33,14 @@ class AlarmScheduler @Inject constructor(
     private val lock = Mutex()
     private val failures = MutableStateFlow<Set<Long>>(emptySet())
     override val blocked = failures.asStateFlow()
+    private val warning = MutableStateFlow(false)
+    override val playbackWarning = warning.asStateFlow()
+    override fun acknowledgePlaybackWarning() { warning.value = false }
+
+    private fun release() {
+        if (active.value?.audioError == true) warning.value = true
+        playback.release()
+    }
     override val active = playback.active
     private var retry: Job? = null
 
@@ -94,6 +102,7 @@ class AlarmScheduler @Inject constructor(
             value
         } ?: return ChangeResult.STALE
         if (reset) {
+            active.value?.takeIf { it.trigger.id == changed.id }?.let { close(it, HistoryEventType.STOPPED) }
             gateway.cancel(changed.id, TriggerKind.SNOOZE)
             if (!program(changed)) {
                 if (original == null && !permissions.canScheduleExactAlarms()) {
@@ -127,8 +136,86 @@ class AlarmScheduler @Inject constructor(
     }
 
     private suspend fun close(session: ActiveAlarm, type: HistoryEventType, reason: HistoryReason? = null) {
-        playback.release()
-        db.transaction { record(session, type, reason) }
+        try {
+            db.transaction {
+                record(session, type, reason)
+                get(session.trigger.id)?.takeIf { it.snoozesUsed > 0 || it.snoozeUntil != null }?.let {
+                    clear(it)
+                }
+            }
+        } finally {
+            release()
+        }
+        runCatching { gateway.cancel(session.trigger.id, TriggerKind.SNOOZE) }
+    }
+
+    private suspend fun AlarmRepository.clear(alarm: Alarm) {
+        writeSnooze(alarm.copy(snoozeUntil = null, snoozesUsed = 0,
+            snoozeRevision = alarm.snoozeRevision + 1), zones.current().id)
+    }
+
+    override suspend fun cancelSnooze(trigger: AlarmTrigger) = serialized {
+        val alarm = db.get(trigger.id)?.takeIf { it.snooze() == trigger } ?: return@serialized
+        db.transaction { clear(alarm) }
+        gateway.cancel(trigger.id, TriggerKind.SNOOZE)
+        if (!alarm.enabled) failures.value -= alarm.id
+    }
+
+    private fun scheduleSnooze(t: AlarmTrigger) {
+        check(permissions.canScheduleExactAlarms())
+        gateway.schedule(t.id, t.kind, t.revision, Instant.ofEpochMilli(t.at))
+    }
+
+    private suspend fun AlarmRepository.confirm(alarm: Alarm, t: AlarmTrigger, session: ActiveAlarm) {
+        writeSnooze(alarm.copy(snoozeUntil = t.at, snoozeRevision = t.revision,
+            snoozesUsed = session.used + 1), zones.current().id)
+        record(session, HistoryEventType.SNOOZED)
+    }
+
+    override suspend fun snooze(key: String) = serialized {
+        val session = active.value?.takeIf { it.trigger.key == key && it.canSnooze } ?: return@serialized
+        if (playback.expired()) {
+            close(session, HistoryEventType.MISSED, HistoryReason.AUTO_EXPIRED)
+            return@serialized
+        }
+        val alarm = try { db.get(session.trigger.id) } catch (_: Exception) { null }
+            ?: return@serialized playback.snoozeFailed()
+        val t = AlarmTrigger(alarm.id, alarm.snoozeRevision + 1,
+            clock.millis() + session.config.snoozeMinutes * 60_000L, TriggerKind.SNOOZE)
+        try {
+            db.transaction { reserve(t, zones.current().id) }
+            scheduleSnooze(t)
+            db.transaction { confirm(alarm, t, session) }
+        } catch (_: Exception) {
+            playback.snoozeFailed()
+            runCatching { gateway.cancel(t.id, t.kind) }
+            runCatching {
+                db.transaction { writeSnooze(alarm.copy(snoozeRevision = t.revision), zones.current().id) }
+                alarm.snooze()?.copy(revision = t.revision)?.let(::scheduleSnooze)
+            }
+            return@serialized
+        }
+        release()
+    }
+
+    // A cold delivery can arrive before the first ordinary reconciliation.
+    private suspend fun recoverReservations(now: Long, deliveredAt: Long? = null) {
+        for (t in db.reservations()) {
+            if (deliveredAt != null && deliveredAt != t.at) continue
+            val alarm = db.get(t.id) ?: continue
+            val source = db.orphans().firstOrNull { it.trigger.id == t.id }
+            if (source?.trigger == active.value?.trigger && source != null) continue
+            if (source == null || t.revision != alarm.snoozeRevision + 1 ||
+                alarm.snoozesUsed >= alarm.config.maxSnoozes) {
+                db.transaction { writeSnooze(alarm, zones.current().id) }
+                continue
+            }
+            if (t.at > now && runCatching { scheduleSnooze(t) }.isFailure) {
+                failures.value += t.id
+                continue
+            }
+            db.transaction { confirm(alarm, t, source.copy(used = alarm.snoozesUsed)) }
+        }
     }
 
     override suspend fun stop(key: String) = end(key, null)
@@ -138,26 +225,38 @@ class AlarmScheduler @Inject constructor(
         close(session, if (reason == null) HistoryEventType.STOPPED else HistoryEventType.MISSED, reason)
     }
 
+    fun received(t: AlarmTrigger) = playback.mark("received ${t.key} lateMs=${clock.millis() - t.at}")
+    fun serviceStarted() = playback.mark("service")
     suspend fun deliver(trigger: AlarmTrigger, serviceFailed: Boolean = false) = serialized {
         val now = clock.instant()
         if (trigger.at > now.toEpochMilli()) return@serialized
         val zone = zones.current()
+        playback.mark("roomStart")
+        recoverReservations(now.toEpochMilli(), trigger.at)
         val previous = active.value
         val updates = mutableListOf<Alarm>()
         val winner = db.transaction {
             val group = due(trigger.at).mapNotNull { key ->
                 val alarm = get(key.id) ?: return@mapNotNull null
-                if (!alarm.enabled || alarm.revision != key.revision || alarm.skipped == key.at) null
-                else alarm to ActiveAlarm(key, alarm.draft.label)
+                val regular = key.kind == TriggerKind.REGULAR
+                val valid = if (regular) alarm.enabled && alarm.trigger() == key && alarm.skipped != key.at
+                    else alarm.snooze() == key
+                if (!valid) null else alarm to ActiveAlarm(key, alarm.draft.label, alarm.config,
+                    if (regular) 0 else alarm.snoozesUsed)
             }
             if (group.none { it.second.trigger == trigger }) return@transaction null
             val chosen = playback.winner(group.map { it.second })
             for ((alarm, session) in group) {
                 check(claim(session.trigger))
-                val next = if (alarm.draft.days == 0) alarm.copy(enabled = false, next = null)
-                    else planned(alarm, now, zone, false)
-                persist(next, zone.id, false)
-                updates.add(next)
+                if (session.trigger.kind == TriggerKind.REGULAR) {
+                    val next = if (alarm.draft.days == 0) alarm.copy(enabled = false, next = null)
+                        else planned(alarm, now, zone, false)
+                    persist(next, zone.id, false)
+                    updates.add(next)
+                } else {
+                    val keep = session == chosen && !serviceFailed && (previous == null || previous.trigger.at < trigger.at)
+                    writeSnooze(alarm.copy(snoozeUntil = null, snoozesUsed = if (keep) alarm.snoozesUsed else 0), zone.id)
+                }
                 when {
                     session != chosen -> record(session, HistoryEventType.INTERRUPTED, HistoryReason.COINCIDENCE)
                     serviceFailed -> record(session, HistoryEventType.MISSED, HistoryReason.SERVICE_START_FAILED)
@@ -166,12 +265,17 @@ class AlarmScheduler @Inject constructor(
                     else -> record(session, HistoryEventType.TRIGGERED)
                 }
             }
-            chosen
+            chosen.copy(others = group.map { it.second }.filter { it != chosen }.map { it.label },
+                config = chosen.config.copy(fileName = chosen.config.soundId?.let { sound(it) }))
         } ?: return@serialized
+        playback.mark("roomEnd")
         updates.forEach { program(it) }
+        playback.mark("scheduled")
         if (serviceFailed || previous != null && previous.trigger.at >= trigger.at) return@serialized
         if (previous != null) close(previous, HistoryEventType.INTERRUPTED, HistoryReason.REPLACED_BY_NEWER)
-        playback.start(winner, scope) { key, reason -> scope.launch { end(key, reason) } }
+        val intensity = runCatching { preferences.preferences.first().vibrationIntensity }
+            .getOrDefault(VibrationIntensity.NORMAL)
+        playback.start(winner.copy(config = winner.config.copy(intensity = intensity)), scope) { key, reason -> scope.launch { end(key, reason) } }
     }
 
     override suspend fun reconcile(mode: Recovery): Unit = serialized {
@@ -179,9 +283,26 @@ class AlarmScheduler @Inject constructor(
         val now = clock.instant()
         val time = now.toEpochMilli()
         var reevaluate = Long.MAX_VALUE
+        recoverReservations(time)
+        val snoozes = mutableListOf<AlarmTrigger>()
         val updates = db.transaction {
-            orphans().filter { it.trigger != active.value?.trigger }.forEach {
+            val reservedIds = reservations().map { it.id }.toSet()
+            orphans().filter { it.trigger != active.value?.trigger && it.trigger.id !in reservedIds }.forEach {
                 record(it, HistoryEventType.MISSED)
+                get(it.trigger.id)?.takeIf { row -> row.snoozeUntil == null && row.snoozesUsed > 0 }?.let { row -> clear(row) }
+            }
+            for (alarm in all()) {
+                val t = alarm.snooze() ?: continue
+                val remaining = graceRemaining(t.at, time, mode == Recovery.NORMAL)
+                when {
+                    t.at > time -> snoozes.add(t)
+                    remaining > 0 -> reevaluate = minOf(reevaluate, remaining)
+                    else -> {
+                        record(ActiveAlarm(t, alarm.draft.label), HistoryEventType.MISSED,
+                            if (mode == Recovery.BOOT) HistoryReason.DEVICE_OFF else null)
+                        clear(alarm)
+                    }
+                }
             }
             all().filter { it.enabled }.mapNotNull { alarm ->
                 val outstanding = pending(alarm.id)
@@ -214,6 +335,10 @@ class AlarmScheduler @Inject constructor(
             }
         }
         updates.forEach { program(it) }
+        snoozes.forEach {
+            failures.value = if (runCatching { scheduleSnooze(it) }.isFailure) failures.value + it.id
+                else if (updates.none { row -> row.id == it.id }) failures.value - it.id else failures.value
+        }
         retry?.cancel()
         if (reevaluate != Long.MAX_VALUE) retry = scope.launch {
             delay((time + reevaluate - clock.millis()).coerceAtLeast(0))

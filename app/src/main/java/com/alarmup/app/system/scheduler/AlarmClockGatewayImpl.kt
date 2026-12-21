@@ -29,11 +29,12 @@ class AlarmPendingIntentFactory @Inject constructor(@ApplicationContext private 
     companion object {
         fun read(intent: Intent): AlarmTrigger? {
             val path = intent.data?.pathSegments ?: return null
-            if (path.size != 2 || path.last() != TriggerKind.REGULAR.name) return null
+            if (path.size != 2) return null
+            val kind = TriggerKind.entries.find { it.name == path.last() } ?: return null
             val id = path.first().toLongOrNull() ?: return null
             val revision = intent.getLongExtra("revision", -1)
             val at = intent.getLongExtra("at", -1)
-            return if (revision >= 0 && at > 0) AlarmTrigger(id, revision, at) else null
+            return if (revision >= 0 && at > 0) AlarmTrigger(id, revision, at, kind) else null
         }
     }
 }

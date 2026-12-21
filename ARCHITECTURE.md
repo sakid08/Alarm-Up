@@ -5,6 +5,14 @@
 
 ---
 
+## Motor de reproducción de Fase 3
+
+- El mutex de AlarmScheduler serializa entregas, acciones, reconciliación y expiración. La clave contiene ID, tipo, revisión e instante. AlarmActionReceiver valida el URI y el motor comprueba de nuevo la sesión dentro del mutex.
+- En Room v1, RESERVED es un valor textual. Mientras se programa la posposición sigue existiendo la fila CLAIMED original. La confirmación transaccional crea PENDING y termina la original. Al recuperar una reserva se vuelve a programar con la misma identidad antes de confirmarla. Si ya venció, se procesa según el modo de recuperación D-17. Un fallo de permisos conserva la reserva recuperable y la marca como bloqueada.
+- Una sesión captura PlaybackConfig y un plazo de elapsedRealtime. La rampa suma solo intervalos isPlaying. Cada intento invalida los callbacks anteriores. El servicio adquiere un WakeLock inicial de 30 s y lo renueva por la duración de la sesión más 30 s. El patrón continuo es 500/250/500/750 ms con amplitud 85, 170 o 255 si existe control.
+- Android exige primer plano o servicio en primer plano para [solicitar foco](https://developer.android.com/media/optimize/audio-focus) con target 35 o superior. El servicio se inicia antes de pedirlo. Una denegación genera aviso y reintento cada dos segundos dentro del plazo. Una pérdida transitoria por sí sola mantiene la reproducción. MODE_RINGTONE y MODE_IN_CALL son señales limitadas del [modo de audio](https://developer.android.com/reference/android/media/AudioManager). La reanudación exige recuperar foco en una sesión vigente.
+- En debug, AlarmTiming registra demora de entrega con reloj civil y marcas monotónicas de servicio, Room, reprogramación, preparación e inicio de reproducción. Ninguna marca mide la salida acústica.
+
 ## 1. Principios
 
 1. **El motor de alarmas es lo primero.** Cualquier decisión se juzga por si hace la alarma más o menos fiable.
@@ -196,7 +204,7 @@ Convenciones: `id` Long autogenerado (también sirve como identificador de `Pend
 
 ### Registro operativo de ocurrencias
 
-Tabla `alarm_occurrences` con alarmId (FK CASCADE), kind, revision, scheduledFor (UTC), state (PENDING, CLAIMED, FINISHED) y zoneId. PK (alarmId, kind, revision, scheduledFor), índice (state, scheduledFor). Un pendiente por tipo y alarma, garantizado en transacción. Conservar una marca de última regular procesada por revisión mientras siga vigente. Purgar el resto de finalizadas después de reconciliar. Este registro acredita entregas y trabajo pendiente. La programación futura siempre se deriva de D-04.
+Tabla `alarm_occurrences` con alarmId (FK CASCADE), kind, revision, scheduledFor (UTC), state (RESERVED, PENDING, CLAIMED, FINISHED) y zoneId. PK (alarmId, kind, revision, scheduledFor), índice (state, scheduledFor). Un pendiente por tipo y alarma, garantizado en transacción. Conservar una marca de última regular procesada por revisión mientras siga vigente. Purgar el resto de finalizadas después de reconciliar. Este registro acredita entregas y trabajo pendiente. La programación futura siempre se deriva de D-04.
 
 Historial añade kind y revision para correlación. En TRIGGERED guardar reason PLAYBACK_ERROR si se recurrió al respaldo, incluso si el error llegó después. Si tampoco se reproduce, cerrar con MISSED y motivo de error. La purga de historial nunca invalida la deduplicación. UUID únicos en alarmas, sonidos y patrones. Indexar FK y validar horas, máscara 1–127 para WEEKLY, exclusión de fecha y días, volúmenes ordenados y límites de posposición.
 
@@ -268,7 +276,7 @@ Todos con `FLAG_IMMUTABLE`. `AlarmScheduler` es idempotente: programar dos veces
 
 AlarmScheduler implementa AlarmEngine y serializa mutaciones, disparos, cierre y reconciliación mediante un mutex de proceso. AlarmRepository agrupa las operaciones de las tres tablas relacionadas en transacciones Room. Los comandos de edición comparan la versión observada con la persistida. DeleteAlarm elimina los datos y cancela las dos identidades. El grupo se obtiene por instante persistido, se reclama una sola vez y se avanza antes de abrir el reproductor. El registro operativo conserva la identidad. nextTriggerAt solo facilita la presentación.
 
-La comparación de alarmId, REGULAR, revisión e instante descarta duplicados. La acción Detener exige la clave de sesión. AlarmPlaybackManager controla el reproductor y el temporizador monotónico. El servicio mantiene el primer plano y un WakeLock acotado. Los fallos de inicio se delegan al mismo flujo de entrega, sin audio. Los avisos y la actividad pueden no estar disponibles sin cancelar la reproducción.
+La comparación de alarmId, kind, revisión e instante descarta duplicados. Detener y Posponer exigen la clave de sesión. AlarmPlaybackManager controla el reproductor y el temporizador monotónico. El servicio mantiene el primer plano y un WakeLock acotado. Los fallos de inicio se delegan al mismo flujo de entrega, sin audio. Los avisos y la actividad pueden no estar disponibles sin cancelar la reproducción.
 
 En la apertura ordinaria se programa una reevaluación en el proceso al vencer DELIVERY_GRACE_MS (60 000 ms desde la hora prevista). Si el proceso desaparece, la próxima reconciliación retoma los pendientes. El reinicio usa el instante y la zona registrados sin gracia. Separar Clock UTC de TimeZoneProvider evita retener una zona antigua.
 

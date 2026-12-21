@@ -46,7 +46,9 @@ class AlarmActivity : ComponentActivity() {
             AlarmUpTheme {
                 val current = session
                 if (current == null) LaunchedEffect(Unit) { finishAndRemoveTask() }
-                else ActiveAlarmScreen(current, zones.current()) {
+                else ActiveAlarmScreen(current, zones.current(), {
+                    lifecycleScope.launch { engine.snooze(current.trigger.key) }
+                }) {
                     lifecycleScope.launch { engine.stop(current.trigger.key) }
                 }
             }
@@ -55,15 +57,30 @@ class AlarmActivity : ComponentActivity() {
 }
 
 @Composable
-fun ActiveAlarmScreen(session: ActiveAlarm, zone: java.time.ZoneId, onStop: () -> Unit) {
+fun ActiveAlarmScreen(session: ActiveAlarm, zone: java.time.ZoneId, onSnooze: () -> Unit, onStop: () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.primaryContainer) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(Space.large),
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(Space.normal),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(Space.normal, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Text(Instant.ofEpochMilli(session.trigger.at).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")),
                 style = ClockStyle)
             Text(session.label.ifBlank { stringResource(R.string.active_alarm) },
                 style = MaterialTheme.typography.titleLarge, maxLines = 2)
+            Text(Instant.ofEpochMilli(session.trigger.at).atZone(zone).format(
+                DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG)))
+            val unnamed = stringResource(R.string.active_alarm)
+            if (session.others.isNotEmpty()) Text(stringResource(R.string.also_due,
+                session.others.joinToString { it.ifBlank { unnamed } }))
+            if (session.audioError) StatusBanner(stringResource(R.string.audio_error))
+            if (session.singleIntensity) Text(stringResource(R.string.single_intensity))
+            if (session.snoozeError) StatusBanner(stringResource(R.string.snooze_error))
+            }
+            if (session.canSnooze) {
+                ActiveAlarmButton(stringResource(R.string.snooze_time, session.config.snoozeMinutes), false, onSnooze)
+                Spacer(Modifier.height(Space.medium))
+            }
             ActiveAlarmButton(stringResource(R.string.stop), true, onStop)
         }
     }
@@ -74,6 +91,6 @@ fun ActiveAlarmScreen(session: ActiveAlarm, zone: java.time.ZoneId, onStop: () -
 private fun PreviewActive() {
     AlarmUpTheme {
         ActiveAlarmScreen(ActiveAlarm(AlarmTrigger(1, 1, 0), stringResource(R.string.preview_label)),
-            java.time.ZoneOffset.UTC) {}
+            java.time.ZoneOffset.UTC, {}) {}
     }
 }

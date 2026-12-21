@@ -21,6 +21,7 @@ data class HomeState(
     val now: Instant = Instant.EPOCH,
     val zone: ZoneId = ZoneOffset.UTC,
     val editor: Editor? = null,
+    val muted: Boolean = false,
     val busy: Boolean = false,
     val result: ChangeResult? = null,
 )
@@ -30,11 +31,14 @@ class HomeViewModel @Inject constructor(
     private val engine: AlarmEngine,
     private val repository: AlarmRepository,
     private val permissions: PermissionChecker,
+    private val audio: AudioFocus,
     private val clock: Clock,
     private val zones: TimeZoneProvider,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(HomeState(now = clock.instant(), zone = zones.current()))
     val state = mutable.asStateFlow()
+    val playbackWarning = engine.playbackWarning
+    fun acknowledgePlaybackWarning() = engine.acknowledgePlaybackWarning()
     val active = engine.active
     val blocked = engine.blocked
     private var observer: Job? = null
@@ -64,7 +68,7 @@ class HomeViewModel @Inject constructor(
     fun refresh() {
         val access = Access(permissions.canScheduleExactAlarms(), permissions.canPostNotifications(),
             permissions.canUseFullScreenIntent())
-        mutable.update { it.copy(access = access, zone = zones.current(), now = clock.instant()) }
+        mutable.update { it.copy(muted = audio.muted(), access = access, zone = zones.current(), now = clock.instant()) }
         if (state.value.error) observe()
         viewModelScope.launch {
             try { engine.reconcile() }
@@ -110,5 +114,7 @@ class HomeViewModel @Inject constructor(
     fun duplicate(alarm: Alarm) = submit { engine.duplicate(alarm) }
     fun remove(alarm: Alarm) = submit { engine.remove(alarm) }
     fun toggle(alarm: Alarm) = submit { engine.enable(alarm, !alarm.enabled) }
+    fun cancel(t: AlarmTrigger) = submit { engine.cancelSnooze(t); ChangeResult.SAVED }
+    fun snooze(session: ActiveAlarm) { viewModelScope.launch { engine.snooze(session.trigger.key) } }
     fun stop(session: ActiveAlarm) { viewModelScope.launch { engine.stop(session.trigger.key) } }
 }

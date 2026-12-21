@@ -9,7 +9,7 @@ import com.alarmup.app.domain.gateway.PermissionChecker
 import com.alarmup.app.domain.model.ActiveAlarm
 import com.alarmup.app.system.permission.PermissionManager.Companion.CHANNEL
 import com.alarmup.app.system.scheduler.AlarmPendingIntentFactory
-import com.alarmup.app.system.service.AlarmService
+import com.alarmup.app.system.receiver.AlarmActionReceiver
 import com.alarmup.app.ui.screens.activealarm.AlarmActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -40,10 +40,19 @@ class AlarmNotificationManager @Inject constructor(
                 Intent(context, AlarmActivity::class.java).setData(uri)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE)
-            val stop = PendingIntent.getService(context, 0, Intent(context, AlarmService::class.java)
-                .setData(uri).putExtra(STOP_KEY, key), PendingIntent.FLAG_IMMUTABLE)
-            builder.setContentText(session.label).setContentIntent(open)
-                .addAction(R.drawable.ic_alarm_notification, context.getString(R.string.stop), stop)
+            fun action(name: String) = PendingIntent.getBroadcast(context, 0,
+                Intent(context, AlarmActionReceiver::class.java).setData(uri).setAction(name),
+                PendingIntent.FLAG_IMMUTABLE)
+            val text = when {
+                session.snoozeError -> context.getString(R.string.snooze_error)
+                session.audioError -> context.getString(R.string.audio_error)
+                else -> session.label
+            }
+            builder.setContentText(text).setContentIntent(open).setOnlyAlertOnce(true)
+            if (session.canSnooze) builder.addAction(R.drawable.ic_alarm_notification,
+                context.getString(R.string.snooze_time, session.config.snoozeMinutes), action(AlarmActionReceiver.SNOOZE))
+            builder.addAction(R.drawable.ic_alarm_notification, context.getString(R.string.stop), action(AlarmActionReceiver.STOP))
+                .addAction(R.drawable.ic_alarm_notification, context.getString(R.string.open_active), open)
             if (permissions.canPostNotifications() && permissions.canUseFullScreenIntent())
                 builder.setFullScreenIntent(open, true)
         }
@@ -56,5 +65,5 @@ class AlarmNotificationManager @Inject constructor(
         } catch (_: SecurityException) { /* Permission revoked during delivery. */ }
     }
 
-    companion object { const val STOP_KEY = "stop_session" }
+
 }

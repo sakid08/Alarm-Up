@@ -19,6 +19,7 @@ class AlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val trigger = AlarmPendingIntentFactory.read(intent) ?: return
+        scheduler.received(trigger)
         try {
             context.startForegroundService(Intent(intent).setClass(context, AlarmService::class.java))
         } catch (failure: RuntimeException) {

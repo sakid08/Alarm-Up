@@ -25,15 +25,31 @@ data class Alarm(
     val anchor: LocalDate? = null,
     val skipped: Long? = null,
     val next: Long? = null,
+    val snoozeRevision: Long = 0,
+    val snoozeUntil: Long? = null,
+    val snoozesUsed: Int = 0,
+    val config: PlaybackConfig = PlaybackConfig(),
 ) {
+    fun snooze() = snoozeUntil?.let { AlarmTrigger(id, snoozeRevision, it, TriggerKind.SNOOZE) }
     fun trigger() = next?.let { AlarmTrigger(id, revision, it) }
 }
 
-data class AlarmTrigger(val id: Long, val revision: Long, val at: Long) {
-    val key get() = "$id/$revision/$at"
+data class AlarmTrigger(val id: Long, val revision: Long, val at: Long, val kind: TriggerKind = TriggerKind.REGULAR) {
+    val key get() = "$id/$kind/$revision/$at"
 }
 
-data class ActiveAlarm(val trigger: AlarmTrigger, val label: String)
+data class ActiveAlarm(
+    val trigger: AlarmTrigger,
+    val label: String,
+    val config: PlaybackConfig = PlaybackConfig(),
+    val used: Int = 0,
+    val others: List<String> = emptyList(),
+    val snoozeError: Boolean = false,
+    val audioError: Boolean = false,
+    val singleIntensity: Boolean = false,
+) {
+    val canSnooze get() = used < config.maxSnoozes
+}
 
 enum class ChangeResult { SAVED, BLOCKED, EXPIRED, STALE, FAILED }
 enum class Recovery { NORMAL, BOOT, CLOCK, RESTORE }

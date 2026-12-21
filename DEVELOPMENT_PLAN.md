@@ -209,9 +209,9 @@ Conservar el orden de fases. Adaptar la plantilla existente en Fase 1, incluidos
 - Historial completo del motor: `TRIGGERED`, `STOPPED`, `SNOOZED`, `INTERRUPTED`, `MISSED`.
 
 **Definición de terminado**
-- [ ] Pruebas unitarias con `AudioPlayer` falso: coincidencia simultánea, reemplazo, no reanudar, rampa, fallback, liberación de recursos.
+- [x] Pruebas unitarias con `AudioPlayer` falso: coincidencia simultánea, reemplazo, no reanudar, rampa, fallback, liberación de recursos.
 - [ ] Ningún recurso queda abierto tras detener (ExoPlayer, vibración, WakeLock, servicio).
-- [ ] Las acciones de la notificación funcionan con la app cerrada.
+- [ ] Las acciones de la notificación funcionan con la app cerrada. Comprobado Detener con arranque en frío en emulador y Posponer con proceso abierto. Falta Abrir y repetir en teléfono.
 
 **Pruebas manuales**
 - [ ] Dos alarmas a la misma hora: suena una sola, la otra queda en historial.
@@ -219,11 +219,26 @@ Conservar el orden de fases. Adaptar la plantilla existente en Fase 1, incluidos
 - [ ] Posponer N veces: al llegar al límite el botón desaparece.
 - [ ] Archivo de sonido borrado o dañado: suena el sonido de respaldo.
 - [ ] Llamada entrante durante la alarma.
+- [ ] Repetir P-04 con proceso abierto, cerrado y pantalla bloqueada en teléfono. Comparar el sonido real con isPlaying.
+- [ ] Posponer una ONCE y reiniciar antes del vencimiento. Repetir tras cancelarla y con el teléfono apagado durante el vencimiento.
 - [ ] Otra app reproduciendo música cuando suena la alarma.
 - [ ] Dejar que expire sin tocar: queda `MISSED` y la recurrencia continúa.
 - [ ] Detener desde la notificación con la pantalla bloqueada.
 
 ---
+
+**Reproducir P-04 en un emulador aislado sin alarmas guardadas**
+
+Usar los APK de debug y androidTest instalados, con alarmas exactas y notificaciones habilitadas. Los comandos siguientes suponen un solo dispositivo conectado. El primero programa una alarma real, espera su entrega, pulsa Posponer desde la notificación y cancela el pendiente. El segundo deja una alarma programada al salir de instrumentación para comprobar un arranque en frío.
+
+```powershell
+adb shell am instrument -w -e class com.alarmup.app.system.AlarmDeliveryTest -e alarmSmoke true -e notificationSmoke true com.alarmup.app.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e class com.alarmup.app.system.AlarmDeliveryTest -e coldSchedule true com.alarmup.app.test/androidx.test.runner.AndroidJUnitRunner
+adb shell pidof com.alarmup.app
+adb logcat -s AlarmTiming:D
+```
+
+Para la segunda prueba, verificar que no haya PID antes del disparo. Evitar la detención forzada, que cancela alarmas. Al terminar, detener la alarma y eliminar la fila de prueba. Anotar lateMs, restar elapsedMs de received a playing y registrar por separado el primer sonido audible en el teléfono. Los datos de depuración son locales.
 
 ### Fase 4 — Gestión de permisos
 

@@ -13,6 +13,42 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AlarmRepositoryTest {
+    @Test fun reservationSurvivesReopenAndCommitKeepsRegular() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "alarm-test-${UUID.randomUUID()}.db"
+        fun open() = Room.databaseBuilder(context, AlarmUpDatabase::class.java, name).build()
+        val clock = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)
+        var db = open()
+        try {
+            val t = AlarmRepositoryImpl(db, clock).transaction {
+                val draft = AlarmDraft(LocalTime.NOON, days = 127)
+                val id = insert(draft, AppPreferences())
+                persist(Alarm(id, draft, true, 2, next = 2000), "UTC", true)
+                val snooze = AlarmTrigger(id, 2, 2000, TriggerKind.SNOOZE)
+                reserve(snooze, "UTC")
+                snooze
+            }
+            db.close()
+            db = open()
+            AlarmRepositoryImpl(db, clock).transaction {
+                assertEquals(t, reservations().single())
+                assertEquals(TriggerKind.REGULAR, due(t.at).single().kind)
+                writeSnooze(get(t.id)!!.copy(snoozeRevision = t.revision, snoozeUntil = t.at, snoozesUsed = 1), "UTC")
+                assertTrue(reservations().isEmpty())
+                assertEquals(2, due(t.at).size)
+                assertTrue(claim(t))
+                assertFalse(claim(t))
+                record(ActiveAlarm(t, "", audioError = true), HistoryEventType.TRIGGERED)
+                record(ActiveAlarm(t, "", audioError = true), HistoryEventType.STOPPED)
+                assertEquals(HistoryReason.PLAYBACK_ERROR, db.alarmHistoryDao().latest().last().reason)
+                assertEquals(TriggerKind.REGULAR, due(t.at).single().kind)
+            }
+        } finally {
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun scheduleSurvivesReopenAndLateDeliveryCannotClaimAfterDelete() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "alarm-test-${UUID.randomUUID()}.db"

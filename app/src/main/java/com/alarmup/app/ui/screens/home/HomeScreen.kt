@@ -65,6 +65,14 @@ fun HomeScreen() {
         }
     }
     val snack = remember { SnackbarHostState() }
+    val warning by vm.playbackWarning.collectAsStateWithLifecycle()
+    val audioWarning = stringResource(R.string.audio_error)
+    LaunchedEffect(warning) {
+        if (warning) {
+            snack.showSnackbar(audioWarning)
+            vm.acknowledgePlaybackWarning()
+        }
+    }
     val message = when (state.result) {
         ChangeResult.STALE -> stringResource(R.string.stale)
         ChangeResult.BLOCKED -> stringResource(if (state.alarms.orEmpty().any { it.enabled })
@@ -86,17 +94,17 @@ fun HomeScreen() {
         }) { padding ->
         AlarmList(state, blocked, Modifier.padding(padding), vm::edit, { alarm ->
             if (alarm.enabled) vm.toggle(alarm) else request { vm.toggle(alarm) }
-        }, vm::refresh) { kind ->
+        }, vm::refresh, cancel = vm::cancel, permissions = { kind ->
             when (kind) {
                 Prompt.NOTICE -> settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                 else -> prompt = kind
             }
-        }
+        })
     }
     state.editor?.let { editor ->
         AlarmEditorContent(editor, state.result == ChangeResult.EXPIRED, vm::draft, vm::dismiss,
             onSave = { if (editor.original == null) request(vm::save) else vm.save() },
-            onDelete = vm::remove, onDuplicate = vm::duplicate)
+            onDelete = vm::remove, onDuplicate = vm::duplicate, muted = state.muted)
     }
     prompt?.let { current ->
         fun complete(accepted: Boolean) {
@@ -124,12 +132,13 @@ fun HomeScreen() {
 @Composable
 private fun AlarmList(
     state: HomeState, blocked: Set<Long>, modifier: Modifier, edit: (Alarm?) -> Unit, toggle: (Alarm) -> Unit,
-    retry: () -> Unit, permissions: (Prompt) -> Unit,
+    retry: () -> Unit, permissions: (Prompt) -> Unit = {}, cancel: (AlarmTrigger) -> Unit = {},
 ) {
     val rows = state.alarms
     val days = stringArrayResource(R.array.weekdays)
     val unavailable = !state.access.exact
-    val first = rows?.firstOrNull { it.enabled && !unavailable && it.id !in blocked && it.next != null }
+    val first = rows?.filter { !unavailable && it.id !in blocked }
+        ?.flatMap { listOfNotNull(it.next, it.snoozeUntil) }?.minOrNull()
     BoxWithConstraints(modifier.fillMaxSize()) {
         val columns = if (maxWidth >= Size.wide || maxWidth > maxHeight && maxWidth >= Size.landscape) 2 else 1
         LazyVerticalGrid(GridCells.Fixed(columns), contentPadding = PaddingValues(
@@ -138,6 +147,7 @@ private fun AlarmList(
             horizontalArrangement = Arrangement.spacedBy(Space.medium)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.small)) {
+                    if (state.muted) StatusBanner(stringResource(R.string.muted_alarm))
                     when {
                         state.error -> {
                             StatusBanner(stringResource(R.string.error))
@@ -146,9 +156,9 @@ private fun AlarmList(
                         rows == null -> Text(stringResource(R.string.loading))
                         rows.isEmpty() -> PrimaryActionButton(stringResource(R.string.no_alarms)) { edit(null) }
                         else -> {
-                            if (first?.next != null) {
+                            if (first != null) {
                                 Text(stringResource(R.string.next_alarm), style = MaterialTheme.typography.titleMedium)
-                                OccurrenceText(first.next, state)
+                                OccurrenceText(first, state)
                             } else Text(stringResource(R.string.no_next), style = MaterialTheme.typography.titleLarge)
                             val missing = when {
                                 unavailable -> Prompt.EXACT
@@ -179,6 +189,12 @@ private fun AlarmList(
                 }
                 AlarmCard(d.time.toString(), d.label, schedule, alarm.enabled,
                     { toggle(alarm) }, { edit(alarm) }) {
+                    alarm.snooze()?.let { pending ->
+                        Text(stringResource(R.string.snoozed, Instant.ofEpochMilli(pending.at).atZone(state.zone)
+                            .format(DateTimeFormatter.ofPattern("dd/MM HH:mm"))))
+                        if (!alarm.enabled && (unavailable || alarm.id in blocked)) StatusBanner(stringResource(R.string.blocked))
+                        OutlinedButton(onClick = { cancel(pending) }) { Text(stringResource(R.string.cancel_pending)) }
+                    }
                     when {
                         !alarm.enabled -> Unit
                         unavailable -> StatusBanner(stringResource(R.string.blocked))

@@ -16,11 +16,14 @@ import kotlinx.coroutines.flow.map
 private fun AlarmEntity.model() = Alarm(
     id, AlarmDraft(LocalTime.of(hour, minute), label, daysMask, oneTimeDate?.let(LocalDate::ofEpochDay)),
     enabled, regularRevision, onceAnchorDay?.let(LocalDate::ofEpochDay), skippedTriggerAt, nextTriggerAt,
+    snoozeRevision, snoozeUntil, snoozesUsed,
+    PlaybackConfig(loop, maxPlaySeconds, initialVolume, maxVolume, rampEnabled, rampDurationSec,
+        vibrationEnabled, snoozeMinutes, maxSnoozes, singleSoundId),
 )
 
-private fun AlarmOccurrenceEntity.trigger() = AlarmTrigger(alarmId, revision, scheduledFor)
+private fun AlarmOccurrenceEntity.trigger() = AlarmTrigger(alarmId, revision, scheduledFor, kind)
 private fun AlarmTrigger.row(zone: String) = AlarmOccurrenceEntity(
-    id, TriggerKind.REGULAR, revision, at, OccurrenceState.PENDING, zone,
+    id, kind, revision, at, OccurrenceState.PENDING, zone,
 )
 
 class AlarmRepositoryImpl @Inject constructor(private val db: AlarmUpDatabase, private val clock: Clock) : AlarmRepository {
@@ -70,15 +73,31 @@ class AlarmRepositoryImpl @Inject constructor(private val db: AlarmUpDatabase, p
         )
         alarms.update(if (reset) updated.copy(snoozeRevision = old.snoozeRevision + 1,
             snoozeUntil = null, snoozesUsed = 0) else updated)
+        if (reset) occurrences.discard(alarm.id)
         if (reset) occurrences.cancelPending(alarm.id, TriggerKind.SNOOZE)
         val next = alarm.trigger()?.row(zone)
         if (next == null) occurrences.cancelPending(alarm.id, TriggerKind.REGULAR)
         else if (occurrences.pending(alarm.id) != next) occurrences.replacePending(next)
     }
 
+    override suspend fun sound(id: Long) = db.soundDao().find(id)?.fileName
+    override suspend fun reservations() = occurrences.reservations().map { it.trigger() }
+    override suspend fun reserve(trigger: AlarmTrigger, zone: String) {
+        occurrences.insert(trigger.row(zone).copy(state = OccurrenceState.RESERVED))
+    }
+
+    override suspend fun writeSnooze(alarm: Alarm, zone: String) {
+        val old = requireNotNull(alarms.find(alarm.id))
+        alarms.update(old.copy(snoozeRevision = alarm.snoozeRevision, snoozeUntil = alarm.snoozeUntil,
+            snoozesUsed = alarm.snoozesUsed, updatedAt = clock.millis()))
+        occurrences.discard(alarm.id)
+        occurrences.cancelPending(alarm.id, TriggerKind.SNOOZE)
+        alarm.snooze()?.let { occurrences.insert(it.row(zone)) }
+    }
+
     override suspend fun delete(id: Long) { alarms.delete(id) }
     override suspend fun due(at: Long) = occurrences.pendingAt(at)
-        .filter { it.kind == TriggerKind.REGULAR }.map { it.trigger() }
+        .map { it.trigger() }
     override suspend fun pending(id: Long) = occurrences.pending(id)?.let { it.trigger() to it.zoneId }
     override suspend fun claim(trigger: AlarmTrigger) = occurrences.claim(trigger.row("UTC"))
     override suspend fun orphans() = occurrences.claimed().mapNotNull { row ->
@@ -87,13 +106,14 @@ class AlarmRepositoryImpl @Inject constructor(private val db: AlarmUpDatabase, p
 
     override suspend fun record(active: ActiveAlarm, type: HistoryEventType, reason: HistoryReason?) {
         val t = active.trigger
+        if (active.audioError) db.alarmHistoryDao().audioError(t.id, t.kind, t.revision, t.at)
         db.alarmHistoryDao().insert(AlarmHistoryEntity(
             alarmId = alarms.find(t.id)?.id, alarmLabelSnapshot = active.label, eventType = type,
             reason = reason, scheduledFor = t.at, occurredAt = clock.millis(),
-            kind = TriggerKind.REGULAR, revision = t.revision,
+            kind = t.kind, revision = t.revision,
         ))
         if (type != HistoryEventType.TRIGGERED && occurrences.finish(t.row("UTC"))) {
-            occurrences.prune(t.id, t.revision, t.at)
+            occurrences.prune(t.id, t.kind, t.revision, t.at)
         }
     }
 }

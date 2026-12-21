@@ -15,7 +15,9 @@ import org.junit.Test
 /** Requires an isolated emulator: schedules a real alarm and can produce sound. */
 class AlarmDeliveryTest {
     @Test fun realAlarmStartsAndStops() {
-        assumeTrue(InstrumentationRegistry.getArguments().getString("alarmSmoke") == "true")
+        val args = InstrumentationRegistry.getArguments()
+        val cold = args.getString("coldSchedule") == "true"
+        assumeTrue(cold || args.getString("alarmSmoke") == "true")
         ActivityScenario.launch(MainActivity::class.java).use { activity ->
             lateinit var vm: HomeViewModel
             activity.onActivity { vm = ViewModelProvider(it)[HomeViewModel::class.java] }
@@ -30,6 +32,10 @@ class AlarmDeliveryTest {
             val row = runBlocking {
                 withTimeout(30_000) { vm.state.first { it.alarms?.size == 1 && !it.busy }.alarms!!.single() }
             }
+            if (cold) {
+                check(row.enabled && row.next != null && vm.blocked.value.isEmpty())
+                return
+            }
             try {
                 assertTrue(row.enabled)
                 assertNotNull(row.next)
@@ -37,8 +43,26 @@ class AlarmDeliveryTest {
                 val active = runBlocking { withTimeout(160_000) { vm.active.first { it != null }!! } }
                 assertEquals(row.trigger(), active.trigger)
                 Thread.sleep(3000)
-                assertEquals(active, vm.active.value)
-                activity.onActivity { vm.stop(active) }
+                assertEquals(active.trigger, vm.active.value?.trigger)
+                if (args.getString("notificationSmoke") == "true") {
+                    val context = InstrumentationRegistry.getInstrumentation().targetContext
+                    val manager = context.getSystemService(android.app.NotificationManager::class.java)
+                    val actions = manager.activeNotifications.single { it.id == 1 }.notification.actions
+                    assertEquals(3, actions.size)
+                    if (android.os.Build.VERSION.SDK_INT >= 31) assertTrue(actions.all { it.actionIntent.isImmutable })
+                    actions.first().actionIntent.send()
+                    val snoozed = runBlocking {
+                        withTimeout(15_000) {
+                            vm.state.first { it.alarms?.singleOrNull()?.snoozeUntil != null }.alarms!!.single()
+                        }
+                    }
+                    assertEquals(1, snoozed.snoozesUsed)
+                    actions[1].actionIntent.send()
+                    activity.onActivity { vm.cancel(snoozed.snooze()!!) }
+                    runBlocking {
+                        withTimeout(15_000) { vm.state.first { !it.busy && it.alarms?.singleOrNull()?.snoozeUntil == null } }
+                    }
+                } else activity.onActivity { vm.stop(active) }
                 runBlocking {
                     withTimeout(15_000) {
                         vm.active.first { it == null }

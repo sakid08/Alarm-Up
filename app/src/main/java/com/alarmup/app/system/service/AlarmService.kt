@@ -20,6 +20,7 @@ class AlarmService : Service() {
     @Inject @MainDispatcher lateinit var dispatcher: CoroutineDispatcher
     private val scope by lazy { CoroutineScope(SupervisorJob() + dispatcher) }
     private var wake: PowerManager.WakeLock? = null
+    private var owned: String? = null
     private var handling = 0
     private var lastStart = 0
 
@@ -33,6 +34,10 @@ class AlarmService : Service() {
                     if (lastStart != 0 && handling == 0) shutdown()
                 } else {
                     try {
+                        if (active.trigger.key != owned) {
+                            owned = active.trigger.key
+                            wake?.acquire(active.config.maxPlaySeconds * 1000L + 30_000L)
+                        }
                         startForeground(1, notifications.foreground(active))
                     } catch (failure: RuntimeException) {
                         Log.e("AlarmService", "Notification update failed", failure)
@@ -44,7 +49,7 @@ class AlarmService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStart = startId
-        val stop = intent?.getStringExtra(AlarmNotificationManager.STOP_KEY)
+        scheduler.serviceStarted()
         val trigger = intent?.let(AlarmPendingIntentFactory::read)
         var failed = false
         if (trigger != null) {
@@ -53,7 +58,7 @@ class AlarmService : Service() {
                 val power = getSystemService(PowerManager::class.java)
                 val lock = wake ?: power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AlarmUp:playback")
                     .apply { setReferenceCounted(false) }.also { wake = it }
-                lock.acquire(330_000L)
+                if (!lock.isHeld) lock.acquire(30_000L)
             } catch (failure: RuntimeException) {
                 Log.e("AlarmService", "Foreground unavailable", failure)
                 failed = true
@@ -62,8 +67,12 @@ class AlarmService : Service() {
         handling++
         scope.launch {
             try {
-                if (stop != null) scheduler.stop(stop)
-                else if (trigger != null) scheduler.deliver(trigger, failed)
+                if (trigger != null) {
+                    scheduler.deliver(trigger, failed)
+                    if (!scope.isActive) scheduler.active.value?.takeIf { it.trigger.at == trigger.at }?.let {
+                        withContext(NonCancellable) { scheduler.end(it.trigger.key, HistoryReason.PLAYBACK_ERROR) }
+                    }
+                }
                 if (failed) notifications.failure()
             } catch (failure: Exception) {
                 Log.e("AlarmService", "Delivery failed", failure)
@@ -77,6 +86,7 @@ class AlarmService : Service() {
     }
 
     private fun shutdown() {
+        owned = null
         wake?.takeIf { it.isHeld }?.release()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelfResult(lastStart)
@@ -85,7 +95,7 @@ class AlarmService : Service() {
     override fun onDestroy() {
         scope.cancel()
         wake?.takeIf { it.isHeld }?.release()
-        scheduler.active.value?.let { session ->
+        scheduler.active.value?.takeIf { it.trigger.key == owned }?.let { session ->
             CoroutineScope(dispatcher).launch { scheduler.end(session.trigger.key, HistoryReason.PLAYBACK_ERROR) }
         }
         super.onDestroy()

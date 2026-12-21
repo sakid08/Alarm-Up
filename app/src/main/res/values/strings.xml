@@ -103,4 +103,12 @@
     <string name="more">Más opciones</string>
     <string name="no_next">Sin alarmas programadas</string>
     <string name="alarm_time">%1$s · %2$s</string>
+    <string name="open_active">Abrir</string>
+    <string name="snooze_time">Posponer %1$d min</string>
+    <string name="cancel_pending">Cancelar posposición</string>
+    <string name="snooze_error">No se pudo posponer. Revisa el acceso a alarmas exactas y vuelve a intentarlo.</string>
+    <string name="audio_error">Hubo un problema de audio o vibración. Revisa el sonido y el volumen de alarmas.</string>
+    <string name="single_intensity">Este dispositivo tiene una sola intensidad de vibración.</string>
+    <string name="also_due">También coincidieron %1$s</string>
+    <string name="muted_alarm">El volumen de alarmas está en cero. Súbelo en los ajustes de sonido.</string>
 </resources>

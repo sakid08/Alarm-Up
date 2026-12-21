@@ -9,6 +9,16 @@ Categorías: `Añadido` · `Cambiado` · `Corregido` · `Eliminado` · `Decision
 
 ## [Sin publicar]
 
+### Fase 3 — Motor de reproducción · Validada el 2026-12-20
+
+- **Añadido.** Sesiones con configuración individual, foco exclusivo, rampa lineal sobre tiempo reproducido, bucle, límite monotónico y vibración de alarma con intensidad global. El permiso normal VIBRATE permite el patrón aprobado.
+- **Cambiado.** Las acciones de pantalla y notificación se validan por sesión. Inicio indica y permite cancelar posposiciones, incluso después de consumir una alarma ONCE. Se muestran coincidencias, volumen de alarmas a cero y fallos de reproducción.
+- **Decisiones.** D-07 reserva, programa y confirma la posposición antes de silenciar. Si falla la programación, la alarma sigue sonando sin consumir un intento. Las reservas incompletas se recuperan al reconciliar. D-10 incluye ambos tipos. D-11 encadena archivo privado, WAV y tono de sistema. D-18 distingue fin natural y expiración. D-09 y D-12 se mantienen. Room conserva las seis tablas de la versión 1.
+- **Diagnóstico.** Marcas locales de depuración para P-04. Sin acceso a Internet, acceso telefónico ni cambios al volumen del sistema.
+- **Pruebas.** Compilación debug y androidTest correctas, 23 unitarias y 12 instrumentadas aprobadas en la repetición completa en API 36.1. Lint terminó con 0 errores y 14 avisos de versión. La primera compilación falló en KSP y se recuperó al repetir. Hubo ANR durante el arranque del emulador y un timeout inicial en historial. Pasaron la repetición aislada y la suite posterior sin ampliar tiempos.
+- **P-04.** Hasta el primer isPlaying se midieron 4,789 s y 3,567 s con proceso abierto y 21,398 s en frío. Se comprobó Posponer desde la notificación y, en frío, Detener con liberación de ExoPlayer y WakeLock.
+- **Pendiente.** P-04 sigue abierta hasta contrastar los tiempos con el inicio audible en teléfono real. La edición individual de posposición sigue en Fase 5.
+
 ### Fase 2 — Motor de alarmas · Validada el 2026-12-19
 
 - Se conectó Inicio a Room con creación, edición, activación, desactivación, duplicación apagada y eliminación. El editor permite elegir hora, nombre, días o fecha y confirma el descarte. Se ocultan los controles futuros.
@@ -21,6 +31,7 @@ Categorías: `Añadido` · `Cambiado` · `Corregido` · `Eliminado` · `Decision
 
 #### Pruebas de Fase 2
 
+- Se verificó que el manifiesto combinado excluye `ACCESS_NETWORK_STATE`, aportado por Media3, y no solicita permisos de Internet ni almacenamiento. El reproductor utiliza el WAV incluido en la aplicación.
 - Gradle generó ambos APK de depuración. Las 16 pruebas unitarias pasaron, incluidas las de horario, cambios de zona, identidad, revocación de acceso exacto, expiración, reemplazos y coincidencias. Lint terminó sin errores ni incidencias NewApi. Quedan 14 avisos de versiones.
 - AndroidJUnitRunner en emulador temporal API 36.1 con `alarmSmoke=true` completó 11 pruebas sin fallos. Se verificaron persistencia tras reapertura, unicidad de PendingIntent, descarte de edición, navegación y entrega real de una ONCE. AlarmManager registró un despertar. ExoPlayer se inicializó a las 17:10:05.183 para un disparo previsto a las 17:10:00 y se liberó a las 17:10:10.200 tras Detener.
 - El usuario confirmó la validación de la Fase 2. Se superaron las 27 pruebas automatizadas. El emulador no tenía salida de audio y no se comunicaron tiempos de inicio del sonido en teléfono. Se mantiene abierta P-04 para contrastar la latencia observada.

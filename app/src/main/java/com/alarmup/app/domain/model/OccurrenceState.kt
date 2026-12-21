@@ -1,3 +1,3 @@
 package com.alarmup.app.domain.model
 
-enum class OccurrenceState { PENDING, CLAIMED, FINISHED }
+enum class OccurrenceState { RESERVED, PENDING, CLAIMED, FINISHED }
