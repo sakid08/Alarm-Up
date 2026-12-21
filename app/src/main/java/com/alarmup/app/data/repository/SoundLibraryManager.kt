@@ -32,7 +32,10 @@ class SoundLibraryManager @Inject constructor(
     private val refresh = MutableStateFlow(0L)
 
     override fun observe() = combine(dao.observeAll(), refresh) { rows, _ ->
-        rows.map { Sound(it.id, it.displayName, it.format, it.durationMs, files.exists(it.fileName)) }
+        rows.map {
+            Sound(it.id, it.displayName, it.format, it.durationMs, files.exists(it.fileName),
+                it.isFavorite, it.sizeBytes, it.createdAt)
+        }
     }.flowOn(io)
 
     private suspend fun <T> change(block: suspend () -> T): T = withContext(io) {
@@ -77,6 +80,10 @@ class SoundLibraryManager @Inject constructor(
                 catch (_: Exception) { /* Reconcile on the next library visit. */ }
             }
         }
+    }
+
+    override suspend fun toggleFavorite(id: Long) = change {
+        if (dao.toggleFavorite(id) == 0) throw SoundFailure(SoundError.MISSING)
     }
 
     override suspend fun rename(id: Long, name: String) = change {

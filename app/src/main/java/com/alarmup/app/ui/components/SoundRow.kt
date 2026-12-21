@@ -16,6 +16,7 @@ import com.alarmup.app.ui.theme.*
 @Composable
 fun SoundRow(
     title: String, details: String, onRename: () -> Unit, onDelete: () -> Unit,
+    favorite: Boolean, onFavorite: () -> Unit, onInfo: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(R.drawable.ic_graphiceq), null, Modifier.padding(end = Space.medium))
@@ -23,12 +24,18 @@ fun SoundRow(
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(details, style = MaterialTheme.typography.bodySmall)
         }
+        IconToggleButton(checked = favorite, onCheckedChange = { onFavorite() }) {
+            Icon(Icons.Default.Star, stringResource(R.string.sound_favorite_action,
+                stringResource(R.string.favorite), title),
+                tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+        }
         Box {
             var expanded by remember { mutableStateOf(false) }
             IconButton(onClick = { expanded = true }) {
                 Icon(Icons.Default.MoreVert, stringResource(R.string.sound_actions, title))
             }
             DropdownMenu(expanded, { expanded = false }) {
+                DropdownMenuItem({ Text(stringResource(R.string.sound_info)) }, { expanded = false; onInfo() })
                 DropdownMenuItem({ Text(stringResource(R.string.sound_rename)) }, { expanded = false; onRename() })
                 DropdownMenuItem({ Text(stringResource(R.string.sound_delete)) }, { expanded = false; onDelete() })
             }

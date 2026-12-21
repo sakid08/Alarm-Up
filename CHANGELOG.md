@@ -5,6 +5,15 @@ Se actualiza **al cerrar cada fase** y ante cualquier cambio relevante. Las entr
 
 Categorías: `Añadido` · `Cambiado` · `Corregido` · `Eliminado` · `Decisiones` (cambios en decisiones `D-xx`) · `Pruebas`.
 
+## 2026-12-21 · Fase 5.2 A · Biblioteca
+
+- **Aprobación provisional del usuario.** B1–B4 implementadas, compilación correcta, 58 pruebas satisfactorias (37 unitarias y 21 mediante AndroidJUnitRunner), lint con 0 errores y 17 advertencias. Validación física pendiente. Fase 5.2 abierta y tramo B sin iniciar.
+
+- **Implementado.** Estrella persistente por copia mediante inversión atómica del campo isFavorite, búsqueda Unicode por nombre, filtros Todos/Favoritos, información contextual y estados vacíos. Consulta y filtro sobreviven a la recreación de actividad. Se conserva 5.1 aprobada provisionalmente en 11eb773, con pruebas físicas pendientes.
+- **Pruebas.** Compilaron assembleDebug y assembleDebugAndroidTest. Pasaron 37 unitarias. Lint sin errores, 14 avisos de dependencias y 3 recursos de reproducción todavía sin uso. connectedDebugAndroidTest bloqueada por caché offline. Con ADB y AndroidJUnitRunner en emulador API 36.1 sin audio se observó un ANR de arranque antes de los casos, también en servicios del sistema. Tras estabilizarse pasaron 20 de 21. Se corrigió el selector de prueba de renombrado para distinguir Nombre de Buscar sonidos. Repetición completa con alarmSmoke=true satisfactoria, 21/21 en 183,747 s. Incluye 21 cambios concurrentes de favorito con renombrado, copia ausente, recuperación, información, recreación de actividad, entrega y detención de alarma.
+- **Filtrado local en JVM.** Para 0, 10, 100, 1000 y 10000 filas sintéticas la preparación única por lista tardó respectivamente 0,003 / 1,229 / 3,635 / 41,837 / 566,075 ms. Medianas por consulta combinada de nombre y favoritos (5 calentamientos y 21 muestras) de 0,012 / 0,018 / 0,104 / 0,377 / 0,696 ms. Son valores orientativos, sin E/S ni UI. No establecen límites.
+- **Continuación.** Pendientes validaciones físicas y control intermedio de seguridad antes de B. Sin cambios de motor, permisos, dependencias, Room v1 ni decisiones D-xx. La Fase 5.2 sigue abierta.
+
 ## 2026-12-21 · Fase 5.1 · Implementación pendiente de revisión física
 
 - **Añadido.** Biblioteca en Sonidos, SAF individual y múltiple secuencial, progreso, cancelación, errores por archivo, copias privadas por UUID, verificación de bytes, inspección inicial silenciosa de pistas y duración, renombrado, eliminación y recuperación diferida. Hilo propio de inspección y liberación de Media3 para evitar esperas de códecs en el hilo principal.

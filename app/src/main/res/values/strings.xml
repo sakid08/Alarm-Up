@@ -173,4 +173,22 @@
     <string name="sound_database">No se pudo confirmar la operación. Revisa la biblioteca antes de repetirla.</string>
     <string name="sound_name_error">Usa un nombre de 1 a 100 caracteres sin saltos de línea.</string>
     <string name="sound_missing">Archivo no disponible</string>
+    <string name="sound_favorite_action">%1$s · %2$s</string>
+    <string name="sound_query">Buscar sonidos</string>
+    <string name="sound_clear">Borrar búsqueda</string>
+    <string name="sound_all">Todos</string>
+    <string name="sound_favorites">Favoritos</string>
+    <string name="sound_no_results">Ningún sonido coincide con la búsqueda.</string>
+    <string name="sound_no_favorites">Marca la estrella de un sonido para añadirlo a Favoritos.</string>
+    <string name="sound_info">Información</string>
+    <string name="sound_info_format">Formato · %1$s</string>
+    <string name="sound_info_duration">Duración · %1$d:%2$02d.%3$03d</string>
+    <string name="sound_size">Tamaño · %1$s</string>
+    <string name="sound_bytes">%1$d B</string>
+    <string name="sound_kb">%1$.2f kB</string>
+    <string name="sound_mb">%1$.2f MB</string>
+    <string name="sound_date">Importado el %1$s</string>
+    <string name="sound_marked">En favoritos</string>
+    <string name="sound_unmarked">Fuera de favoritos</string>
+    <string name="sound_present">Archivo presente. Su integridad completa no está verificada.</string>
 </resources>

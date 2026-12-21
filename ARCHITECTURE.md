@@ -1,5 +1,9 @@
 # ARCHITECTURE — App Android de alarmas
 
+## Biblioteca de sonidos de 5.2 A
+
+Cada toque invierte únicamente isFavorite en SQLite. Room v1 mantiene el estado confirmado de cada copia. El ViewModel de actividad conserva consulta y filtro al recrear la interfaz. FilterSounds prepara las claves Unicode por emisión de biblioteca y aplica la consulta sobre ellas en DefaultDispatcher. Las pulsaciones del teclado no provocan lecturas del sistema de archivos. El diálogo usa los datos observados y distingue presencia de integridad.
+
 ## Biblioteca de sonidos de 5.1
 
 SoundsViewModel usa ImportSounds y SoundRepository. SoundLibraryManager implementa el repositorio en data y serializa cambios y recuperación con un Mutex propio. SoundModule enlaza SoundDocumentSource (SAF), SoundFileStore (almacenamiento privado) y AudioInspector (Media3 independiente, silencioso, sin foco ni marcas de AlarmTiming). Solo una inspección por vez. Una sesión activa interrumpe la inspección y permite reintentar la copia ya preparada al terminar. La observación de active no excluye carreras al inicio de la entrega.

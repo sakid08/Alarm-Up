@@ -151,6 +151,10 @@ Ver D-10. Reproducción exclusiva, regla determinista de prioridad, interrupció
 
 ### 5.4 Biblioteca de sonidos
 
+**5.2 A (B1–B4).** Favoritos persistentes por copia incluso si falta el archivo. Búsqueda parcial por nombre, sin distinguir mayúsculas ni acentos habituales, conservando ñ y n distintas y símbolos literales. Todos y Favoritos combinables con la consulta. Información contextual a partir de metadatos existentes y disponibilidad.
+
+**5.2 B (B5–B12, comportamiento futuro).** Reproducir una vez sin bucle con volumen multimedia, pausa manual con posición. Detener al perder foco, salir de Sonidos, pasar a segundo plano o si el filtro oculta el sonido. Conservar en rotación solo con sesión válida y segura. Excluir durante importaciones. B13 (hilo dedicado por sesión) es orientación técnica pendiente de pruebas. Sin autorización de implementación.
+
 **Precisiones aprobadas para 5.1 (A1–A10).** SAF individual y múltiple, procesado secuencial, sin tope adicional de cantidad. Deciden los bytes leídos, hasta 30 000 000 inclusive. Duración positiva conocida y audio compatible sin vídeo. La inspección inicial no certifica integridad completa. Se permiten copias independientes con UUID nuevos y nombres repetidos. Nombre Unicode sin extensión de audio, hasta 100 caracteres visibles, truncado al importar. Cancelar conserva lo confirmado. Tras muerte del proceso se recuperan residuos al visitar la biblioteca, sin reanudar el lote. Los registros sin archivo se conservan como no disponibles. La interpretación de D-15 para copias idénticas se evaluará en 5.3.
 Sección independiente: importar (MP3, WAV, OGG, FLAC, M4A según compatibilidad del dispositivo), guardar, vista previa, renombrar, eliminar, favoritos, buscar, ver duración y formato, seleccionar para cada alarma. Ver D-16. Gestionar archivos eliminados, dañados o incompatibles.
 

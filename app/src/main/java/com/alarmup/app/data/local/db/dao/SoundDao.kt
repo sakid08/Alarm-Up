@@ -5,6 +5,9 @@ import com.alarmup.app.data.local.db.entity.SoundEntity
 
 @Dao
 interface SoundDao {
+    // Each tap changes the stored value, even before the previous Room emission reaches the UI.
+    @Query("UPDATE sounds SET isFavorite = NOT isFavorite WHERE id = :id")
+    suspend fun toggleFavorite(id: Long): Int
     @Query("SELECT EXISTS(SELECT 1 FROM sounds WHERE uuid = :uuid)")
     suspend fun containsUuid(uuid: String): Boolean
     @Query("SELECT fileName FROM sounds")

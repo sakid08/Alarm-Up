@@ -1,6 +1,10 @@
 package com.alarmup.app.ui.screens.sounds
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import java.text.DateFormat
+import java.util.Date
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -28,6 +32,33 @@ internal val SoundError.message: Int get() = when (this) {
     SoundError.DATABASE -> R.string.sound_database
     SoundError.NAME -> R.string.sound_name_error
     SoundError.MISSING -> R.string.sound_missing
+}
+
+@Composable
+internal fun SoundInformation(sound: Sound, close: () -> Unit) {
+    val bytes = sound.sizeBytes
+    val size = when {
+        bytes >= 1_000_000 -> stringResource(R.string.sound_mb, bytes / 1_000_000.0)
+        bytes >= 1000 -> stringResource(R.string.sound_kb, bytes / 1000.0)
+        else -> stringResource(R.string.sound_bytes, bytes)
+    }
+    val ms = sound.durationMs
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.sound_info)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.small)) {
+                Text(sound.name, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.sound_info_format, sound.format))
+                Text(stringResource(R.string.sound_info_duration, ms / 60000, ms / 1000 % 60, ms % 1000))
+                Text(stringResource(R.string.sound_size, size))
+                Text(stringResource(R.string.sound_date, DateFormat.getDateInstance().format(Date(sound.createdAt))))
+                Text(stringResource(if (sound.isFavorite) R.string.sound_marked else R.string.sound_unmarked))
+                Text(stringResource(if (sound.available) R.string.sound_present else R.string.sound_missing))
+            }
+        },
+        confirmButton = { TextButton(close) { Text(stringResource(R.string.accept)) } },
+    )
 }
 
 @Composable

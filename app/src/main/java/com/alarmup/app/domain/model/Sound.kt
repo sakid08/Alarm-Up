@@ -6,7 +6,11 @@ import java.util.Locale
 
 const val MAX_SOUND_BYTES = 30_000_000L
 enum class SoundFormat { MP3, WAV, OGG, FLAC, M4A }
-data class Sound(val id: Long, val name: String, val format: String, val durationMs: Long, val available: Boolean)
+data class Sound(
+    val id: Long, val name: String, val format: String, val durationMs: Long,
+    val available: Boolean, val isFavorite: Boolean = false,
+    val sizeBytes: Long = 0, val createdAt: Long = 0,
+)
 data class AudioInfo(val format: SoundFormat, val durationMs: Long)
 enum class SoundError { ACCESS, READ, EMPTY, LARGE, FORMAT, VIDEO, INCOMPATIBLE, DURATION, PREPARE, TIMEOUT, SPACE, STORAGE, DATABASE, NAME, MISSING }
 class SoundFailure(val reason: SoundError, cause: Throwable? = null) : Exception(reason.name, cause)

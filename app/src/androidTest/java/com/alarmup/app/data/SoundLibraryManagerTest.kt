@@ -60,8 +60,13 @@ class SoundLibraryManagerTest {
             assertEquals(3, rows.map { it.uuid }.distinct().size)
             assertTrue(rows.all { it.displayName == "Café" && it.sizeBytes == 128L && files.exists(it.fileName) })
             val first = rows.first()
-            manager.rename(first.id, "Nuevo.wav")
-            assertEquals(first.copy(displayName = "Nuevo"), dao.find(first.id))
+            coroutineScope {
+                repeat(21) { launch { manager.toggleFavorite(first.id) } }
+                launch { manager.rename(first.id, "Nuevo.wav") }
+            }
+            assertEquals(first.copy(displayName = "Nuevo", isFavorite = true), dao.find(first.id))
+            assertFalse(manager.observe().first()[1].isFavorite)
+            assertEquals(128L, manager.observe().first()[0].sizeBytes)
             prefs.preferences.value = AppPreferences(soundId = first.id)
             prefs.replace = rows[1].id
             manager.delete(first.id)
@@ -77,7 +82,14 @@ class SoundLibraryManagerTest {
             assertNull(prefs.preferences.value.soundId)
             assertFalse(files.exists(rows[1].fileName))
             assertTrue(unknown.exists())
-            assertFalse(manager.observe().first().single().available)
+            manager.toggleFavorite(rows.last().id)
+            val missing = manager.observe().first().single()
+            assertFalse(missing.available)
+            assertTrue(missing.isFavorite)
+            try {
+                manager.toggleFavorite(first.id)
+                fail("Deleted sound updated")
+            } catch (e: SoundFailure) { assertEquals(SoundError.MISSING, e.reason) }
             assertTrue(File(directory, "sounds/.staging").list()!!.isEmpty())
             interrupt = true
             try {

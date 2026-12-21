@@ -1,5 +1,13 @@
 # KNOWN_ISSUES
 
+## Fase 5.2 A · 2026-12-21
+
+- P-02 sigue en observación. No se ha aislado la causa de los ANR. Medir en hardware el coste de reconstruir claves al cambiar la colección de Room, incluidos los cambios de favoritos. Evaluar posibles optimizaciones en Fase 8 si la evidencia lo justifica. Los tiempos de la JVM local excluyen Room, almacenamiento y renderizado y no son límites funcionales.
+
+- 5.1 aprobada provisionalmente. Siguen pendientes su validación física, las lecturas SAF bloqueantes y comprobar el plazo provisional de 15 s. P-01 a P-04 conservan su estado, incluida P-04 S1 abierta. Los 1802 ms hasta isPlaying del emulador no demuestran un cambio de rendimiento ni sustituyen la línea base física.
+- 5.2 A requiere comprobar en teléfono persistencia tras reiniciar, pulsaciones rápidas, copias con nombres iguales, favoritos ausentes, búsqueda con teclado real, accesibilidad, rotación física, claro/oscuro y biblioteca extensa. En cada emisión de biblioteca se preparan de nuevo las claves fuera del hilo principal. El ensayo sintético no incluye Room, presencia de archivos ni renderizado.
+- Continúa el bloqueo offline de connectedDebugAndroidTest por gradle-work-action 32.5.3. Quedan tres recursos de reproducción pendientes del tramo B (ic_pause, play, pause). El control intermedio y el control previo a 5.3 siguen abiertos.
+
 ## Fase 5.1 · 2026-12-21
 
 - **P-04 S1 abierta.** En la regresión de API 36.1 sin salida de audio, proceso abierto, entrega a 77 ms y 1725 ms internos hasta isPlaying (1802 ms en total). Fue una muestra de la compilación 5.1 sin importación concurrente. No acredita inicio audible, línea base de F4 ni cambio de rendimiento. Faltan teléfono, APK de referencia, SHA-256, protocolo y veinte mediciones.

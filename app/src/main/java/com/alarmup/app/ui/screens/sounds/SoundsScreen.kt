@@ -8,6 +8,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.alarmup.app.domain.usecase.SoundFilter
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,16 +39,19 @@ fun SoundsScreen() {
     }
     LaunchedEffect(vm) { vm.visit() }
     SoundContent(state, { picker.launch(arrayOf("audio/*", "application/ogg", "application/octet-stream")) },
-        vm::cancel, vm::dismiss, vm::visit, vm::rename, vm::delete)
+        vm::cancel, vm::dismiss, vm::visit, vm::rename, vm::delete, vm::favorite, vm::filter)
 }
 
 @Composable
 internal fun SoundContent(
     state: SoundsUiState, pick: () -> Unit, cancel: () -> Unit, dismiss: () -> Unit,
     retry: () -> Unit, rename: (Long, String) -> Unit, delete: (Long) -> Unit,
+    favorite: (Long) -> Unit, filter: (SoundFilter) -> Unit,
 ) {
     var editing by remember { mutableStateOf<Sound?>(null) }
     var deleting by remember { mutableStateOf(false) }
+    var information by rememberSaveable { mutableStateOf<Long?>(null) }
+    val selection = state.filter
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Space.normal),
         verticalArrangement = Arrangement.spacedBy(Space.medium)) {
         item {
@@ -51,6 +59,25 @@ internal fun SoundContent(
                 Text(stringResource(R.string.sounds), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 if (state.running) TextButton(cancel) { Text(stringResource(R.string.cancel)) }
                 else PrimaryActionButton(stringResource(R.string.sound_import), pick)
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = selection.query, onValueChange = { filter(selection.copy(query = it)) },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(stringResource(R.string.sound_query)) },
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                trailingIcon = {
+                    if (selection.query.isNotEmpty()) IconButton({ filter(selection.copy(query = "")) }) {
+                        Icon(Icons.Default.Close, stringResource(R.string.sound_clear))
+                    }
+                },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.small)) {
+                FilterChip(!selection.favoritesOnly, { filter(selection.copy(favoritesOnly = false)) },
+                    { Text(stringResource(R.string.sound_all)) })
+                FilterChip(selection.favoritesOnly, { filter(selection.copy(favoritesOnly = true)) },
+                    { Text(stringResource(R.string.sound_favorites)) })
             }
         }
         if (state.running) state.progress?.let { p ->
@@ -71,7 +98,13 @@ internal fun SoundContent(
         }
         when {
             state.sounds == null && state.error == null -> item { Text(stringResource(R.string.loading)) }
-            state.sounds?.isEmpty() == true -> item {
+            state.sounds?.isEmpty() == true && selection.query.isNotBlank() -> item {
+                Text(stringResource(R.string.sound_no_results))
+            }
+            state.sounds?.isEmpty() == true && selection.favoritesOnly -> item {
+                Text(stringResource(R.string.sound_no_favorites))
+            }
+            state.libraryEmpty -> item {
                 Text(stringResource(R.string.sound_empty_list), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.sound_help), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -81,11 +114,15 @@ internal fun SoundContent(
                     Box(Modifier.padding(horizontal = Space.normal, vertical = Space.small)) {
                         SoundRow(sound.name, if (sound.available) stringResource(R.string.sound_details,
                             sound.format, seconds / 60, seconds % 60) else stringResource(R.string.sound_missing),
-                            { deleting = false; editing = sound }, { deleting = true; editing = sound })
+                            { deleting = false; editing = sound }, { deleting = true; editing = sound },
+                            sound.isFavorite, { favorite(sound.id) }, { information = sound.id })
                     }
                 }
             }
         }
+    }
+    information?.let { id ->
+        state.sounds?.find { it.id == id }?.let { SoundInformation(it) { information = null } }
     }
     editing?.let { sound ->
         SoundEditDialog(sound, deleting, { editing = null }) { name ->
@@ -116,5 +153,22 @@ private fun PreviewList() = PreviewLibrary(SoundsUiState(listOf(
 
 @Composable
 private fun PreviewLibrary(state: SoundsUiState) {
-    AlarmUpTheme { SoundContent(state, {}, {}, {}, {}, { _, _ -> }, {}) }
+    AlarmUpTheme { SoundContent(state, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}) }
+}
+
+@AppPreviews
+@Composable
+private fun PreviewNoFavorites() = PreviewLibrary(SoundsUiState(emptyList(), SoundFilter(favoritesOnly = true)))
+
+@AppPreviews
+@Composable
+private fun PreviewNoMatches() = PreviewLibrary(SoundsUiState(emptyList(), SoundFilter(stringResource(R.string.preview_sound))))
+
+@AppPreviews
+@Composable
+private fun PreviewInformation() {
+    AlarmUpTheme {
+        SoundInformation(Sound(1, stringResource(R.string.preview_sound), SoundFormat.WAV.name,
+            12000, true, true, 1200000, 1700000000000)) {}
+    }
 }

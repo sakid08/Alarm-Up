@@ -56,7 +56,7 @@ private fun SheetPreview() {
 private fun LibraryPreview() {
     PreviewColumn {
         SettingRow(AppDestination.Appearance) {}
-        SoundRow(stringResource(R.string.preview_sound), stringResource(R.string.preview_length), {}, {})
+        SoundRow(stringResource(R.string.preview_sound), stringResource(R.string.preview_length), {}, {}, true, {}, {})
         PatternRow(stringResource(R.string.preview_pattern), listOf(100L to 20L, 70L to 25L, 90L to 10L),
             stringResource(R.string.pattern)) {}
         HistoryRow(R.drawable.ic_history, stringResource(R.string.preview_event),

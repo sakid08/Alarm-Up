@@ -16,6 +16,7 @@ class ImportSoundsTest {
     private class Library : SoundRepository {
         val seen = mutableListOf<String>()
         override fun observe() = flowOf(emptyList<Sound>())
+        override suspend fun toggleFavorite(id: Long) = error("unexpected favorite")
         override suspend fun delete(id: Long) = error("unexpected delete")
         override suspend fun rename(id: Long, name: String) = error("unexpected rename")
         override suspend fun recover() = error("unexpected recovery")

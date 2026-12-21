@@ -131,6 +131,8 @@ El estado desplegado/plegado **no se recuerda**: siempre abre plegado, para mant
 
 ### Sonidos
 
+En 5.2 A, campo Buscar sonidos con limpieza y filtros Todos y Favoritos. La estrella indica selección y se puede cambiar incluso sin archivo. Diferenciar biblioteca vacía, ausencia de favoritos y búsqueda sin coincidencias. Menú Información con nombre, formato, duración, tamaño decimal, fecha de importación, favorito y disponibilidad. Sin identificadores técnicos en el diálogo. Los controles de reproducción se reservan para el tramo B.
+
 En 5.1 se muestra Importar, lista con nombre, duración, formato y menú Renombrar/Eliminar. Si falta el archivo se indica su indisponibilidad. Confirmar eliminación con identidad de la copia. Durante el lote mostrar progreso y Cancelar, al terminar resumir importados, errores individuales y pendientes. Incluir carga, vacío y error recuperable. Reproducción, favoritos y búsqueda se incorporan en 5.2.
 - Barra de búsqueda arriba, lista debajo. Cada fila: icono de reproducir/pausar, nombre, duración y formato, estrella de favorito, menú (renombrar, eliminar).
 - Botón de acción principal **Importar** (abre el selector de archivos del sistema).
