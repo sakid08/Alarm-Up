@@ -262,6 +262,21 @@ Para la segunda prueba, verificar que no haya PID antes del disparo. Evitar la d
 
 ### Fase 5 — Personalización de alarmas
 
+**Excepción B modificada aprobada el 2026-12-21.** Una rama `fase-5` desde `1a09f0f` (implementación funcional de F4 en `aa62721`). Cada subfase requiere planificación y autorización individual. La excepción permite avanzar hasta 5.2 con validaciones heredadas pendientes. La aprobación de 5.1 no autoriza 5.2.
+
+1. **5.1 Biblioteca e importación.** Modelos y contratos, SAF y archivos privados, inspección Media3, persistencia e inyección, lote secuencial, gestión y recuperación, interfaz, pruebas y documentación.
+2. **5.2 Vista previa, favoritos y búsqueda.** Reproductor independiente. Demostrar prioridad de la alarma desde el inicio del procesamiento, bloqueo de nuevas vistas previas, ausencia de esperas prolongadas, aislamiento de callbacks y de marcas P-04, sin reanudación automática. Observar solo `AlarmEngine.active` es insuficiente. Si hace falta cambiar coordinación interna, detener esa parte y obtener línea base física, validaciones y aprobación específica antes del cambio.
+3. **5.3 Selección y aleatoriedad.** Integrar D-15 y evaluar copias idénticas tras el control obligatorio.
+4. **5.4 Patrones de vibración.** Edición, prueba y selección.
+5. **5.5 Intensidad global y opciones avanzadas.** Conservar el resto de preferencias para F6.
+6. **5.6 Integración, regresión y cierre.** Integración en main y etiqueta fase-5-ok solo después de validar y con autorización.
+
+**Control obligatorio antes de 5.3.** Revisar R-01 a R-14, conservar abiertos los riesgos futuros pertinentes, verificar recursos, acciones de notificación con app cerrada, permisos por versión, Git y regresión de biblioteca. En teléfono probar R-03 (sin pantalla completa, notificación, sonido, vibración y acciones) y R-11 (ambos accesos visuales denegados, aviso, sonido, recuperación al abrir, Detener, Posponer y expiración). Investigar silencios sin atribuirlos automáticamente al sistema.
+
+Preparar cuanto antes el APK de referencia de `1a09f0f`, conservar SHA-256 y condiciones de compilación. Antes de medir presentar protocolo acústico con sincronización e incertidumbre. Hacer cinco repeticiones por estado (abierta, segundo plano, PID ausente sin detención forzada y pantalla bloqueada). Registrar permisos, proceso, pantalla, dispositivo, energía, ruta de audio y configuración constante con WAV integrado. Separar reloj civil y tiempos monotónicos, entrega, Room, reprogramación, construcción, preparación cuando sea observable, isPlaying y sonido real. No equiparar muestras distintas. La línea base no cierra P-04. Detenerse ante evidencia insuficiente, alarmas perdidas o defectos graves y solicitar decisión. Superar el control tampoco autoriza 5.3.
+
+**Matriz de coexistencia de 5.1.** Disparar por separado durante copia SAF, preparación Media3, persistencia Room, recuperación, eliminación y lote. En cada caso comprobar inicio audible, Detener y Posponer en ensayos separados, recuperación de la biblioteca y liberación de recursos. Probar además los cinco formatos, daños, límites, espacio insuficiente, cancelación, rotación, cambio de pestaña, reinicio, pérdida de proceso, eliminación del original, nombres repetidos, claro/oscuro y accesibilidad.
+
 **Objetivo:** alarmas completamente personalizables.
 
 **Alcance:** `SoundLibraryManager` (importar con SAF, validar con Media3, copiar a almacenamiento privado, renombrar, eliminar, favoritos, búsqueda, duración y formato, vista previa); selección de sonido por alarma; sonidos aleatorios (D-15); editor de vibraciones y patrones reutilizables; intensidad global (D-14) con prueba y aviso de variación por dispositivo; controles de volumen, rampa y posposición en el editor de alarmas.

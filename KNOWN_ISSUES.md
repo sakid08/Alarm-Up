@@ -1,5 +1,12 @@
 # KNOWN_ISSUES
 
+## Fase 5.1 · 2026-12-21
+
+- **P-04 S1 abierta.** En la regresión de API 36.1 sin salida de audio, proceso abierto, entrega a 77 ms y 1725 ms internos hasta isPlaying (1802 ms en total). Fue una muestra de la compilación 5.1 sin importación concurrente. No acredita inicio audible, línea base de F4 ni cambio de rendimiento. Faltan teléfono, APK de referencia, SHA-256, protocolo y veinte mediciones.
+- **P-02 S3 en observación.** Al intentar lanzar alarmSmoke durante Gradle hubo BIND APPLICATION ANR antes del inicio del caso y ANR de servicios de Google. Pasó después de terminar la compilación. P-01 y P-03 mantienen su estado.
+- **Inspección.** El límite centralizado de 15 s permite margen sobre una primera apertura MP3 de 9999 ms bajo carga. En la suite final las inspecciones completas de muestras de un segundo tardaron entre 850 y 6203 ms. Estas observaciones del emulador no establecen tiempos de alarma ni garantizan archivos largos, dispositivos lentos o integridad completa. Cuatro avisos UnusedResources corresponden a ic_pause, play, pause y favorite, conservados para 5.2.
+- **Pendientes físicos.** Sin teléfono conectado. Ejecutar la matriz de DEVELOPMENT_PLAN.md, incluido el selector SAF real, coexistencia en seis etapas, Posponer y Detener. La prueba de URI ejercita ContentResolver y copia, sin manejar el selector del sistema. La cancelación de copia se comprueba entre lecturas y puede tardar si el proveedor bloquea. La simulación de cambios de active comprueba cancelación y reintento de inspección, sin excluir carreras al comenzar una alarma. Verificar falta de espacio, muerte del proceso, confirmación incierta de Room y reproducción audible. No cerrar riesgos heredados por resultados de emulador.
+
 Errores, limitaciones y riesgos del proyecto. Se revisa **al cerrar cada fase**. Un problema resuelto se mueve a la sección "Resueltos", no se borra.
 
 ## Gravedad

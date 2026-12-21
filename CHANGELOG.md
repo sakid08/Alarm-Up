@@ -5,6 +5,13 @@ Se actualiza **al cerrar cada fase** y ante cualquier cambio relevante. Las entr
 
 Categorías: `Añadido` · `Cambiado` · `Corregido` · `Eliminado` · `Decisiones` (cambios en decisiones `D-xx`) · `Pruebas`.
 
+## 2026-12-21 · Fase 5.1 · Implementación pendiente de revisión física
+
+- **Añadido.** Biblioteca en Sonidos, SAF individual y múltiple secuencial, progreso, cancelación, errores por archivo, copias privadas por UUID, verificación de bytes, inspección inicial silenciosa de pistas y duración, renombrado, eliminación y recuperación diferida. Hilo propio de inspección y liberación de Media3 para evitar esperas de códecs en el hilo principal.
+- **Decisiones.** A1–A11 y excepción B modificada registradas en especificación y plan. Sin cambios de D-xx, motor, Room v1, permisos ni dependencias. Se conserva el control obligatorio antes de 5.3.
+- **Pruebas.** Compilaron assembleDebug y assembleDebugAndroidTest. Pasaron 34 unitarias, sin omisiones. Lint con 0 errores y 18 avisos (14 de versiones y 4 recursos reservados para 5.2). connectedDebugAndroidTest no pudo resolver gradle-work-action 32.5.3 en caché offline. Se instalaron ambos APK y se ejecutó AndroidJUnitRunner con ADB en emulador API 36.1 aislado sin audio. Tras un ANR de arranque durante compilación se separaron las ejecuciones. Pasaron las 19 pruebas finales con alarmSmoke=true, incluidas entrega y detención, cinco formatos, vídeo, daños, URI de contenido, recuperación, Room y menú de biblioteca.
+- **Pendiente.** Teléfono real, matriz de coexistencia y revisión del usuario. No se inició 5.2. Esperar autorización para planificarla.
+
 ---
 
 ## [Sin publicar]

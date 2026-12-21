@@ -1,5 +1,11 @@
 # ARCHITECTURE — App Android de alarmas
 
+## Biblioteca de sonidos de 5.1
+
+SoundsViewModel usa ImportSounds y SoundRepository. SoundLibraryManager implementa el repositorio en data y serializa cambios y recuperación con un Mutex propio. SoundModule enlaza SoundDocumentSource (SAF), SoundFileStore (almacenamiento privado) y AudioInspector (Media3 independiente, silencioso, sin foco ni marcas de AlarmTiming). Solo una inspección por vez. Una sesión activa interrumpe la inspección y permite reintentar la copia ya preparada al terminar. La observación de active no excluye carreras al inicio de la entrega.
+
+Copiar a `filesDir/sounds/.staging/{uuid}.part`, inspeccionar, mover sin sobrescribir y después insertar en Room v1. Ninguna transacción abarca E/S de audio. Si la confirmación es incierta comprobar UUID y conservar el archivo ante duda. Al eliminar, Room retira referencias, DataStore limpia condicionalmente el ID coincidente y después se elimina el archivo privado. Recuperar temporales y huérfanos reconocidos al entrar en Sonidos, fuera del arranque del motor. No eliminar registros de archivos ausentes.
+
 > **v1** · 2026-12-18 · Esquema y flujos validados en la Fase 0.
 > Las decisiones `D-xx` están definidas en `PROJECT_SPECIFICATION.md`. Aquí se detalla su implementación.
 

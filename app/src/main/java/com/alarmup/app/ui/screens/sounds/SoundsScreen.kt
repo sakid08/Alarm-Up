@@ -1,17 +1,120 @@
 package com.alarmup.app.ui.screens.sounds
 
-import androidx.compose.runtime.Composable
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.alarmup.app.R
+import com.alarmup.app.domain.model.*
 import com.alarmup.app.ui.components.*
-import com.alarmup.app.ui.navigation.AppDestination
-import com.alarmup.app.ui.theme.AppPreviews
+import com.alarmup.app.ui.theme.*
 
 @Composable
-fun SoundsScreen(state: ScreenState = ScreenState.Empty) {
-    EmptyState(AppDestination.Sounds, state)
+fun SoundsScreen() {
+    if (LocalInspectionMode.current) {
+        PreviewSounds()
+        return
+    }
+    val vm: SoundsViewModel = viewModel(viewModelStoreOwner = LocalActivity.current as ComponentActivity)
+    val state by vm.state.collectAsStateWithLifecycle()
+    val fallback = stringResource(R.string.sound_unnamed)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        vm.import(uris.map { SoundDocument(it.toString(), fallback) })
+    }
+    LaunchedEffect(vm) { vm.visit() }
+    SoundContent(state, { picker.launch(arrayOf("audio/*", "application/ogg", "application/octet-stream")) },
+        vm::cancel, vm::dismiss, vm::visit, vm::rename, vm::delete)
+}
+
+@Composable
+internal fun SoundContent(
+    state: SoundsUiState, pick: () -> Unit, cancel: () -> Unit, dismiss: () -> Unit,
+    retry: () -> Unit, rename: (Long, String) -> Unit, delete: (Long) -> Unit,
+) {
+    var editing by remember { mutableStateOf<Sound?>(null) }
+    var deleting by remember { mutableStateOf(false) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Space.normal),
+        verticalArrangement = Arrangement.spacedBy(Space.medium)) {
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.sounds), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                if (state.running) TextButton(cancel) { Text(stringResource(R.string.cancel)) }
+                else PrimaryActionButton(stringResource(R.string.sound_import), pick)
+            }
+        }
+        if (state.running) state.progress?.let { p ->
+            item {
+                Text(stringResource(R.string.sound_progress, minOf(p.processed + 1, p.total), p.total, p.current.orEmpty()))
+                val size = p.declaredBytes
+                if (size != null && size > p.bytes) {
+                    LinearProgressIndicator(progress = { p.bytes.toFloat() / size }, modifier = Modifier.fillMaxWidth())
+                } else LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        }
+        state.error?.let { reason ->
+            item {
+                Text(stringResource(reason.message), color = MaterialTheme.colorScheme.error)
+                TextButton({ dismiss(); retry() }) { Text(stringResource(R.string.retry)) }
+                TextButton(dismiss) { Text(stringResource(R.string.accept)) }
+            }
+        }
+        when {
+            state.sounds == null && state.error == null -> item { Text(stringResource(R.string.loading)) }
+            state.sounds?.isEmpty() == true -> item {
+                Text(stringResource(R.string.sound_empty_list), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.sound_help), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            else -> items(state.sounds.orEmpty(), key = { it.id }) { sound ->
+                val seconds = sound.durationMs / 1000
+                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Box(Modifier.padding(horizontal = Space.normal, vertical = Space.small)) {
+                        SoundRow(sound.name, if (sound.available) stringResource(R.string.sound_details,
+                            sound.format, seconds / 60, seconds % 60) else stringResource(R.string.sound_missing),
+                            { deleting = false; editing = sound }, { deleting = true; editing = sound })
+                    }
+                }
+            }
+        }
+    }
+    editing?.let { sound ->
+        SoundEditDialog(sound, deleting, { editing = null }) { name ->
+            if (deleting) delete(sound.id) else rename(sound.id, name)
+            editing = null
+        }
+    }
+    if (!state.running) state.progress?.let { SoundResult(it, state.cancelled, dismiss) }
 }
 
 @AppPreviews
 @Composable
-private fun PreviewSounds() {
-    ScreenPreview { SoundsScreen(it) }
+private fun PreviewSounds() = PreviewLibrary(SoundsUiState(emptyList()))
+
+@AppPreviews
+@Composable
+private fun PreviewLoading() = PreviewLibrary(SoundsUiState())
+
+@AppPreviews
+@Composable
+private fun PreviewError() = PreviewLibrary(SoundsUiState(error = SoundError.DATABASE))
+
+@AppPreviews
+@Composable
+private fun PreviewList() = PreviewLibrary(SoundsUiState(listOf(
+    Sound(1, stringResource(R.string.preview_sound), SoundFormat.WAV.name, 12000, true)
+)))
+
+@Composable
+private fun PreviewLibrary(state: SoundsUiState) {
+    AlarmUpTheme { SoundContent(state, {}, {}, {}, {}, { _, _ -> }, {}) }
 }

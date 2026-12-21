@@ -31,7 +31,7 @@ fun AlarmUpNavHost() {
     Surface(Modifier.fillMaxSize()) {
         NavHost(nav, startDestination = "tabs", modifier = Modifier.safeDrawingPadding()) {
             composable("tabs") {
-                AppPager { page -> Page(page) { nav.navigate(it.name) { launchSingleTop = true } } }
+                AppPager { page, visible -> Page(page, visible) { nav.navigate(it.name) { launchSingleTop = true } } }
             }
             AppDestination.settings.forEach { page ->
                 composable(page.name) {
@@ -48,10 +48,10 @@ fun AlarmUpNavHost() {
 }
 
 @Composable
-private fun Page(page: AppDestination, open: (AppDestination) -> Unit) {
+private fun Page(page: AppDestination, visible: Boolean = true, open: (AppDestination) -> Unit) {
     when (page) {
         AppDestination.Home -> HomeScreen { open(AppDestination.Permissions) }
-        AppDestination.Sounds -> SoundsScreen()
+        AppDestination.Sounds -> if (visible) SoundsScreen()
         AppDestination.Vibration -> VibrationScreen()
         AppDestination.History -> HistoryScreen()
         AppDestination.Settings -> SettingsScreen(onOpen = open)

@@ -150,6 +150,8 @@ Ver D-06 a D-08. Disponible desde la pantalla principal, para WEEKLY y ONCE con 
 Ver D-10. Reproducción exclusiva, regla determinista de prioridad, interrupción limpia de recursos, registro en historial, sin reanudar. La gestión está **centralizada** en `AlarmPlaybackManager`.
 
 ### 5.4 Biblioteca de sonidos
+
+**Precisiones aprobadas para 5.1 (A1–A10).** SAF individual y múltiple, procesado secuencial, sin tope adicional de cantidad. Deciden los bytes leídos, hasta 30 000 000 inclusive. Duración positiva conocida y audio compatible sin vídeo. La inspección inicial no certifica integridad completa. Se permiten copias independientes con UUID nuevos y nombres repetidos. Nombre Unicode sin extensión de audio, hasta 100 caracteres visibles, truncado al importar. Cancelar conserva lo confirmado. Tras muerte del proceso se recuperan residuos al visitar la biblioteca, sin reanudar el lote. Los registros sin archivo se conservan como no disponibles. La interpretación de D-15 para copias idénticas se evaluará en 5.3.
 Sección independiente: importar (MP3, WAV, OGG, FLAC, M4A según compatibilidad del dispositivo), guardar, vista previa, renombrar, eliminar, favoritos, buscar, ver duración y formato, seleccionar para cada alarma. Ver D-16. Gestionar archivos eliminados, dañados o incompatibles.
 
 ### 5.5 Sonidos aleatorios

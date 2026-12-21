@@ -15,21 +15,23 @@ import com.alarmup.app.ui.theme.*
 
 @Composable
 fun SoundRow(
-    title: String, details: String, playing: Boolean, favorite: Boolean,
-    onPlay: () -> Unit, onFavorite: (Boolean) -> Unit,
+    title: String, details: String, onRename: () -> Unit, onDelete: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onPlay) {
-            if (playing) Icon(painterResource(R.drawable.ic_pause), stringResource(R.string.pause))
-            else Icon(Icons.Default.PlayArrow, stringResource(R.string.play))
-        }
+        Icon(painterResource(R.drawable.ic_graphiceq), null, Modifier.padding(end = Space.medium))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(details, style = MaterialTheme.typography.bodySmall)
         }
-        IconToggleButton(favorite, onFavorite) {
-            Icon(Icons.Default.Star, stringResource(R.string.favorite),
-                tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+        Box {
+            var expanded by remember { mutableStateOf(false) }
+            IconButton(onClick = { expanded = true }) {
+                Icon(Icons.Default.MoreVert, stringResource(R.string.sound_actions, title))
+            }
+            DropdownMenu(expanded, { expanded = false }) {
+                DropdownMenuItem({ Text(stringResource(R.string.sound_rename)) }, { expanded = false; onRename() })
+                DropdownMenuItem({ Text(stringResource(R.string.sound_delete)) }, { expanded = false; onDelete() })
+            }
         }
     }
 }
