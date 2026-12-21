@@ -21,6 +21,7 @@ data class HomeState(
     val now: Instant = Instant.EPOCH,
     val zone: ZoneId = ZoneOffset.UTC,
     val editor: Editor? = null,
+    val savedOff: Boolean = false,
     val muted: Boolean = false,
     val busy: Boolean = false,
     val result: ChangeResult? = null,
@@ -30,8 +31,6 @@ data class HomeState(
 class HomeViewModel @Inject constructor(
     private val engine: AlarmEngine,
     private val repository: AlarmRepository,
-    private val permissions: PermissionChecker,
-    private val audio: AudioFocus,
     private val clock: Clock,
     private val zones: TimeZoneProvider,
 ) : ViewModel() {
@@ -42,9 +41,6 @@ class HomeViewModel @Inject constructor(
     val active = engine.active
     val blocked = engine.blocked
     private var observer: Job? = null
-    var notificationExplained = false
-    private var afterPermission: (() -> Unit)? = null
-
     init {
         observe()
         viewModelScope.launch {
@@ -65,15 +61,10 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun refresh() {
-        val access = Access(permissions.canScheduleExactAlarms(), permissions.canPostNotifications(),
-            permissions.canUseFullScreenIntent())
-        mutable.update { it.copy(muted = audio.muted(), access = access, zone = zones.current(), now = clock.instant()) }
+    fun refresh(facts: PermissionFacts? = null) {
+        mutable.update { it.copy(muted = facts?.muted ?: it.muted, access = facts?.access ?: it.access,
+            zone = zones.current(), now = clock.instant()) }
         if (state.value.error) observe()
-        viewModelScope.launch {
-            try { engine.reconcile() }
-            catch (_: Exception) { mutable.update { it.copy(result = ChangeResult.FAILED) } }
-        }
     }
 
     fun edit(alarm: Alarm?) {
@@ -87,21 +78,13 @@ class HomeViewModel @Inject constructor(
     }
     fun dismiss() = mutable.update { it.copy(editor = null, result = null) }
     fun acknowledge() = mutable.update { it.copy(result = null) }
-    fun defer(action: () -> Unit) { afterPermission = action }
-    fun resumeAction() {
-        refresh()
-        val action = afterPermission
-        afterPermission = null
-        action?.invoke()
-    }
-
-    private fun submit(action: suspend () -> ChangeResult) {
+    private fun submit(creating: Boolean = false, action: suspend () -> ChangeResult) {
         if (state.value.busy) return
         mutable.update { it.copy(busy = true) }
         viewModelScope.launch {
             val result = try { action() } catch (_: Exception) { ChangeResult.FAILED }
             mutable.update {
-                it.copy(busy = false, result = result.takeUnless { r -> r == ChangeResult.SAVED },
+                it.copy(busy = false, savedOff = creating && result == ChangeResult.BLOCKED, result = result.takeUnless { r -> r == ChangeResult.SAVED },
                     editor = it.editor.takeIf { result == ChangeResult.EXPIRED })
             }
         }
@@ -109,7 +92,7 @@ class HomeViewModel @Inject constructor(
 
     fun save() {
         val editor = state.value.editor ?: return
-        submit { engine.save(editor.original, editor.draft.copy(label = editor.draft.label.trim())) }
+        submit(creating = editor.original == null) { engine.save(editor.original, editor.draft.copy(label = editor.draft.label.trim())) }
     }
     fun duplicate(alarm: Alarm) = submit { engine.duplicate(alarm) }
     fun remove(alarm: Alarm) = submit { engine.remove(alarm) }

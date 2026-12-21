@@ -18,7 +18,7 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED -> Recovery.BOOT
             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> Recovery.CLOCK
             Intent.ACTION_MY_PACKAGE_REPLACED -> Recovery.RESTORE
-            android.app.AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> Recovery.NORMAL
+            android.app.AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> Recovery.ACCESS
             else -> return
         }
         val pending = goAsync()

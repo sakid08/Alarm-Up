@@ -24,7 +24,8 @@ fun SettingRow(page: AppDestination, onClick: () -> Unit) {
             Icon(painterResource(page.icon), null, tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)) {
                 Text(stringResource(page.title), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.pending, page.phase),
+                Text(if (page == AppDestination.Permissions) stringResource(R.string.access_summary)
+                    else stringResource(R.string.pending, page.phase),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)

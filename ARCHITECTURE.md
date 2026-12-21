@@ -5,6 +5,13 @@
 
 ---
 
+## Gestión de permisos de Fase 4
+
+- PermissionManager implementa PermissionChecker para las comprobaciones puntuales del motor y PermissionInspector para la pantalla de estado. Solo la inspección de interfaz consulta batería, servicio y volumen. ServiceStatus observa la vida de AlarmService desde onCreate hasta onDestroy.
+- GetPermissionStatus interpreta el estado de Android. ResolvePermissionAction elige una explicación por interacción. PermissionsViewModel comparte el informe entre Inicio y Permisos. MainActivity registra los lanzadores antes de iniciarse y delega las solicitudes en PermissionRequestCoordinator. PermissionIntentFactory ofrece la ficha de la aplicación como alternativa si Android no puede abrir el destino específico.
+- Las claves de DataStore `permission_explanations` y `permission_attempts` contienen nombres de acciones. El usuario puede repetir una solicitud desde Permisos. La denegación simultánea vuelve a mostrar la advertencia de seguridad, sin repetir el diálogo del sistema automáticamente.
+- Al volver a primer plano se consulta Android. El resultado de una solicitud provoca una lectura nueva incluso si el sistema no abre una actividad. La recuperación ACCESS comparte el mutex del programador con el receptor de concesión, recuerda el último acceso exacto reconciliado y mantiene la gracia ordinaria. BOOT, CLOCK y RESTORE conservan su tratamiento independiente. El reintento explícito permite volver a programar tras un fallo.
+
 ## Motor de reproducción de Fase 3
 
 - El mutex de AlarmScheduler serializa entregas, acciones, reconciliación y expiración. La clave contiene ID, tipo, revisión e instante. AlarmActionReceiver valida el URI y el motor comprueba de nuevo la sesión dentro del mutex.

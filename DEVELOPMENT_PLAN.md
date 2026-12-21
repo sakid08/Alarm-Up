@@ -247,8 +247,14 @@ Para la segunda prueba, verificar que no haya PID antes del disparo. Evitar la d
 **Alcance:** `PermissionManager` centralizado; pantalla de estado con los cuatro estados; alarmas exactas, notificaciones, pantalla completa, información de batería; solicitud contextual con explicación previa; reevaluación al volver de Ajustes (observador de ciclo de vida); comportamiento ante denegación sin cierres ni bloqueos innecesarios.
 
 **Definición de terminado**
-- [ ] Pruebas unitarias con `PermissionChecker` falso para cada combinación de estados y versiones.
-- [ ] La Fase 2 ya no contiene lógica de permisos duplicada: usa `PermissionManager`.
+- [x] Pruebas unitarias con `PermissionChecker` falso para las combinaciones de acceso exacto, notificaciones y pantalla completa de API 26 a 37.
+
+**Pruebas de recuperación y compatibilidad**
+
+- Ejecutar `PermissionPolicyTest` y `AlarmSchedulerTest` para cubrir los cambios de autorización, la concurrencia de la concesión con el regreso a la app, las posposiciones de ONCE y las cancelaciones voluntarias.
+- En una instalación aislada, ejecutar `PermissionsScreenTest` con acceso exacto concedido y denegado en API 31 y 32, notificaciones concedidas y denegadas en API 33 y pantalla completa revocada en API 34 o superior. Verificar también API 26 y 37.
+- Para R-11, en un emulador vacío con acceso exacto y sin ambos accesos visuales, ejecutar `AlarmDeliveryTest` con `alarmSmoke=true` y `limitedSmoke=true`. La prueba crea una alarma real y verifica que, al regresar, la misma sesión siga disponible para detener o posponer.
+- [x] La interfaz de Inicio delega las comprobaciones de acceso en `PermissionManager` y usa el coordinador compartido de solicitudes.
 
 **Pruebas manuales:** denegar, conceder desde Ajustes, revocar con la app abierta, denegar notificaciones y comprobar que la alarma sigue funcionando y la limitación se explica; probar en al menos dos versiones de Android.
 

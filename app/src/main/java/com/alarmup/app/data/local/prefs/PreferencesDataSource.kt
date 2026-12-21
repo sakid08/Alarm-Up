@@ -17,6 +17,8 @@ class PreferencesDataSource @Inject constructor(private val store: DataStore<Pre
     private fun decode(values: Preferences): AppPreferences = with(PreferenceKeys) {
         val maximum = (values[maxVolume] ?: defaults.maxVolume).coerceIn(0, 100)
         AppPreferences(
+            explained = values[explained].orEmpty(),
+            attempted = values[attempted].orEmpty(),
             themeMode = enumValue(values[themeMode], defaults.themeMode),
             accentLight = enumValue(values[accentLight], defaults.accentLight),
             accentDark = enumValue(values[accentDark], defaults.accentDark),
@@ -36,6 +38,8 @@ class PreferencesDataSource @Inject constructor(private val store: DataStore<Pre
         store.edit { values ->
             val next = transform(decode(values))
             with(PreferenceKeys) {
+                values[explained] = next.explained
+                values[attempted] = next.attempted
                 values[themeMode] = next.themeMode.name
                 values[accentLight] = next.accentLight.name
                 values[accentDark] = next.accentDark.name

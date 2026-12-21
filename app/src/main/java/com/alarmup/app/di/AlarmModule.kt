@@ -18,6 +18,7 @@ import java.time.ZoneId
 abstract class AlarmModule {
     @Binds abstract fun engine(impl: AlarmScheduler): AlarmEngine
     @Binds abstract fun gateway(impl: AlarmClockGatewayImpl): AlarmClockGateway
+    @Binds abstract fun inspector(impl: PermissionManager): PermissionInspector
     @Binds abstract fun permissions(impl: PermissionManager): PermissionChecker
     @Binds abstract fun focus(impl: AndroidAudioFocus): AudioFocus
     @Binds abstract fun vibrator(impl: VibrationManager): VibratorGateway

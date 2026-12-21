@@ -42,6 +42,17 @@ class AlarmDeliveryTest {
                 assertTrue(vm.blocked.value.isEmpty())
                 val active = runBlocking { withTimeout(160_000) { vm.active.first { it != null }!! } }
                 assertEquals(row.trigger(), active.trigger)
+                if (args.getString("limitedSmoke") == "true") {
+                    assertFalse(initial.access.notifications)
+                    assertFalse(initial.access.fullScreen)
+                    activity.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+                    activity.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+                    activity.onActivity {
+                        val current = ViewModelProvider(it)[HomeViewModel::class.java].active.value
+                        assertEquals(active.trigger, current?.trigger)
+                        assertTrue(current!!.canSnooze)
+                    }
+                }
                 Thread.sleep(3000)
                 assertEquals(active.trigger, vm.active.value?.trigger)
                 if (args.getString("notificationSmoke") == "true") {

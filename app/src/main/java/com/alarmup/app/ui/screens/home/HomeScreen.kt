@@ -10,19 +10,11 @@ import com.alarmup.app.R
 import com.alarmup.app.domain.model.*
 import com.alarmup.app.ui.components.*
 import com.alarmup.app.ui.theme.*
-import android.Manifest
-import android.content.Intent
-import androidx.core.net.toUri
-import android.os.Build
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import com.alarmup.app.ui.screens.permissions.PermissionsViewModel
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.activity.compose.LocalActivity
@@ -31,10 +23,8 @@ import com.alarmup.app.ui.screens.alarmedit.AlarmEditorContent
 import java.time.*
 import java.time.format.DateTimeFormatter
 
-private enum class Prompt { EXACT, NOTICE, FULL }
-
 @Composable
-fun HomeScreen() {
+fun HomeScreen(openPermissions: () -> Unit) {
     if (LocalInspectionMode.current) {
         AlarmList(HomeState(alarms = emptyList()), emptySet(), Modifier, {}, {}, {}, {})
         return
@@ -42,28 +32,9 @@ fun HomeScreen() {
     val vm: HomeViewModel = viewModel(viewModelStoreOwner = LocalActivity.current as ComponentActivity)
     val state by vm.state.collectAsStateWithLifecycle()
     val blocked by vm.blocked.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    var prompt by rememberSaveable { mutableStateOf<Prompt?>(null) }
-    val exact = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { vm.resumeAction() }
-    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.resumeAction() }
-    fun settings(action: String) {
-        try {
-            exact.launch(Intent(action, "package:${context.packageName}".toUri()))
-        } catch (_: android.content.ActivityNotFoundException) {
-            exact.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()))
-        }
-    }
-    fun request(action: () -> Unit) {
-        val next = when {
-            !state.access.exact -> Prompt.EXACT
-            Build.VERSION.SDK_INT >= 33 && !state.access.notifications && !vm.notificationExplained -> Prompt.NOTICE
-            else -> null
-        }
-        if (next == null) action() else {
-            vm.defer(action)
-            prompt = next
-        }
-    }
+    val permissions: PermissionsViewModel = viewModel(viewModelStoreOwner = LocalActivity.current as ComponentActivity)
+    val report by permissions.report.collectAsStateWithLifecycle()
+    val error by permissions.error.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     val warning by vm.playbackWarning.collectAsStateWithLifecycle()
     val audioWarning = stringResource(R.string.audio_error)
@@ -75,8 +46,7 @@ fun HomeScreen() {
     }
     val message = when (state.result) {
         ChangeResult.STALE -> stringResource(R.string.stale)
-        ChangeResult.BLOCKED -> stringResource(if (state.alarms.orEmpty().any { it.enabled })
-            R.string.exact_missing else R.string.saved_off)
+        ChangeResult.BLOCKED -> stringResource(if (state.savedOff) R.string.saved_off else R.string.exact_missing)
         ChangeResult.FAILED -> stringResource(R.string.problem)
         else -> null
     }
@@ -92,47 +62,37 @@ fun HomeScreen() {
                 Icon(Icons.Default.Add, stringResource(R.string.add))
             }
         }) { padding ->
-        AlarmList(state, blocked, Modifier.padding(padding), vm::edit, { alarm ->
-            if (alarm.enabled) vm.toggle(alarm) else request { vm.toggle(alarm) }
-        }, vm::refresh, cancel = vm::cancel, permissions = { kind ->
-            when (kind) {
-                Prompt.NOTICE -> settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                else -> prompt = kind
+        Column(Modifier.padding(padding)) {
+            val warningText = when {
+                error -> R.string.access_error
+                report == null -> null
+                !state.access.exact -> R.string.exact_missing
+                report?.limited == true -> R.string.access_limited_short
+                !state.access.notifications -> R.string.notice_missing
+                !state.access.fullScreen -> R.string.full_missing
+                else -> null
             }
-        })
+            if (warningText != null) Row(Modifier.fillMaxWidth().padding(horizontal = Space.normal)) {
+                Column(Modifier.weight(1f)) { StatusBanner(stringResource(warningText)) }
+                TextButton(onClick = openPermissions) { Text(stringResource(R.string.access_review)) }
+            }
+            AlarmList(state, blocked, Modifier.weight(1f), vm::edit, { alarm ->
+                if (alarm.enabled) vm.toggle(alarm) else permissions.beforeSchedule { vm.toggle(alarm) }
+            }, { vm.refresh(); permissions.retry() }, vm::cancel)
+        }
     }
     state.editor?.let { editor ->
         AlarmEditorContent(editor, state.result == ChangeResult.EXPIRED, vm::draft, vm::dismiss,
-            onSave = { if (editor.original == null) request(vm::save) else vm.save() },
+            onSave = { if (editor.original == null) permissions.beforeSchedule(vm::save) else vm.save() },
             onDelete = vm::remove, onDuplicate = vm::duplicate, muted = state.muted)
     }
-    prompt?.let { current ->
-        fun complete(accepted: Boolean) {
-            prompt = null
-            if (current == Prompt.NOTICE) vm.notificationExplained = true
-            when {
-                !accepted -> vm.resumeAction()
-                current == Prompt.NOTICE && Build.VERSION.SDK_INT >= 33 -> notify.launch(Manifest.permission.POST_NOTIFICATIONS)
-                current == Prompt.EXACT && Build.VERSION.SDK_INT >= 31 -> settings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-                current == Prompt.FULL && Build.VERSION.SDK_INT >= 34 -> settings(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
-                else -> vm.resumeAction()
-            }
-        }
-        AlertDialog(onDismissRequest = { complete(false) },
-            text = { Text(stringResource(when (current) {
-                Prompt.EXACT -> R.string.exact_explain
-                Prompt.NOTICE -> R.string.notice_explain
-                Prompt.FULL -> R.string.full_missing
-            })) },
-            confirmButton = { TextButton(onClick = { complete(true) }) { Text(stringResource(R.string.proceed)) } },
-            dismissButton = { TextButton(onClick = { complete(false) }) { Text(stringResource(R.string.later)) } })
-    }
+
 }
 
 @Composable
 private fun AlarmList(
     state: HomeState, blocked: Set<Long>, modifier: Modifier, edit: (Alarm?) -> Unit, toggle: (Alarm) -> Unit,
-    retry: () -> Unit, permissions: (Prompt) -> Unit = {}, cancel: (AlarmTrigger) -> Unit = {},
+    retry: () -> Unit, cancel: (AlarmTrigger) -> Unit,
 ) {
     val rows = state.alarms
     val days = stringArrayResource(R.array.weekdays)
@@ -160,20 +120,6 @@ private fun AlarmList(
                                 Text(stringResource(R.string.next_alarm), style = MaterialTheme.typography.titleMedium)
                                 OccurrenceText(first, state)
                             } else Text(stringResource(R.string.no_next), style = MaterialTheme.typography.titleLarge)
-                            val missing = when {
-                                unavailable -> Prompt.EXACT
-                                !state.access.notifications -> Prompt.NOTICE
-                                !state.access.fullScreen -> Prompt.FULL
-                                else -> null
-                            }
-                            if (missing != null) {
-                                StatusBanner(stringResource(when (missing) {
-                                    Prompt.EXACT -> R.string.exact_missing
-                                    Prompt.NOTICE -> R.string.notice_missing
-                                    Prompt.FULL -> R.string.full_missing
-                                }))
-                                OutlinedButton(onClick = { permissions(missing) }) { Text(stringResource(R.string.settings)) }
-                            }
                             if (blocked.isNotEmpty() && !unavailable)
                                 OutlinedButton(onClick = retry) { Text(stringResource(R.string.retry)) }
                         }

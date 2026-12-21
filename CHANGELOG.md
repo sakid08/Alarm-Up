@@ -9,6 +9,15 @@ Categorías: `Añadido` · `Cambiado` · `Corregido` · `Eliminado` · `Decision
 
 ## [Sin publicar]
 
+### Fase 4 — Gestión de permisos · Validada el 2026-12-20
+
+- **Añadido.** Pantalla de Permisos accesible desde Ajustes e Inicio. Cuatro estados, acceso al canal de alarmas, información sobre batería, declaración y ejecución del servicio, y aviso de volumen a cero.
+- **Cambiado.** Las explicaciones y los intentos se recuerdan en DataStore. Se consulta el estado de Android al volver. La acción voluntaria sigue disponible. Si faltan notificaciones y pantalla completa, se puede cancelar o continuar con la advertencia sobre los controles al abrir AlarmUp.
+- **Recuperación.** Se conserva la intención de activación ante una revocación. El receptor de concesión y el regreso al primer plano coordinan la recuperación de alarmas regulares y posposiciones por tipo e identidad.
+- **Decisiones.** Se mantienen D-02, D-09, D-12, D-17 y D-21, las seis tablas de Room y los permisos del manifiesto. Sin dependencias adicionales.
+- **Pruebas.** Compilación debug y androidTest correctas. Pasaron las 29 pruebas unitarias. Lint terminó con 0 errores y 14 avisos de versiones tras hacer explícitas las comprobaciones de API sin supresiones. En los emuladores API 26, 31, 32, 33 y 37 pasaron las 16 ejecuciones de las dos pruebas de Permisos en ocho configuraciones. Pasó además una alarma real con notificaciones y pantalla completa denegadas en API 37.
+- **Suite completa y P-04.** En API 36.1 pasaron las 14 pruebas al repetir tras un ANR de arranque. Hasta isPlaying se midieron 1,040 s con proceso abierto y 2,493 s en frío. El SDK actualizó Android Emulator a 37.3.10 al preparar API 37. P-04 sigue abierta con gravedad S1. Queda por identificar la causa del retraso y medir el inicio audible en teléfono real.
+
 ### Fase 3 — Motor de reproducción · Validada el 2026-12-20
 
 - **Añadido.** Sesiones con configuración individual, foco exclusivo, rampa lineal sobre tiempo reproducido, bucle, límite monotónico y vibración de alarma con intensidad global. El permiso normal VIBRATE permite el patrón aprobado.

@@ -15,6 +15,7 @@ import kotlinx.coroutines.*
 
 @AndroidEntryPoint
 class AlarmService : Service() {
+    @Inject lateinit var status: com.alarmup.app.domain.gateway.ServiceStatus
     @Inject lateinit var scheduler: AlarmScheduler
     @Inject lateinit var notifications: AlarmNotificationManager
     @Inject @MainDispatcher lateinit var dispatcher: CoroutineDispatcher
@@ -28,6 +29,7 @@ class AlarmService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        status.update(true)
         scope.launch {
             scheduler.active.collect { active ->
                 if (active == null) {
@@ -93,6 +95,7 @@ class AlarmService : Service() {
     }
 
     override fun onDestroy() {
+        status.update(false)
         scope.cancel()
         wake?.takeIf { it.isHeld }?.release()
         scheduler.active.value?.takeIf { it.trigger.key == owned }?.let { session ->

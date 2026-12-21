@@ -26,7 +26,8 @@ class PreferencesDataSourceTest {
         }
         try {
             val expected = AppPreferences(themeMode = ThemeMode.DARK, accentDark = Accent.LIME,
-                initialVolume = 15, maxVolume = 60, soundId = 42)
+                initialVolume = 15, maxVolume = 60, soundId = 42,
+                explained = setOf("FULL", "REQUEST_NOTICE"), attempted = setOf("REQUEST_NOTICE"))
             open { source ->
                 assertEquals(AppPreferences(), source.preferences.first())
                 source.update { expected }

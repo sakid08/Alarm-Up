@@ -3,6 +3,8 @@ package com.alarmup.app.data.local.prefs
 import androidx.datastore.preferences.core.*
 
 internal object PreferenceKeys {
+    val explained = stringSetPreferencesKey("permission_explanations")
+    val attempted = stringSetPreferencesKey("permission_attempts")
     val themeMode = stringPreferencesKey("theme_mode")
     val accentLight = stringPreferencesKey("accent_light")
     val accentDark = stringPreferencesKey("accent_dark")

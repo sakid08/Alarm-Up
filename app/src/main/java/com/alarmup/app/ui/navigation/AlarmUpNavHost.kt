@@ -50,7 +50,7 @@ fun AlarmUpNavHost() {
 @Composable
 private fun Page(page: AppDestination, open: (AppDestination) -> Unit) {
     when (page) {
-        AppDestination.Home -> HomeScreen()
+        AppDestination.Home -> HomeScreen { open(AppDestination.Permissions) }
         AppDestination.Sounds -> SoundsScreen()
         AppDestination.Vibration -> VibrationScreen()
         AppDestination.History -> HistoryScreen()

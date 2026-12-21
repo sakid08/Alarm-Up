@@ -69,6 +69,7 @@ private class Fixture(scope: TestScope) : Clock(), PermissionChecker, AlarmClock
     var exact = true
     val store = Store()
     val snoozes = mutableMapOf<Long, AlarmTrigger>()
+    var schedules = 0
     var reject = false
     val scheduled = mutableMapOf<Long, AlarmTrigger>()
     var plays = 0
@@ -89,6 +90,7 @@ private class Fixture(scope: TestScope) : Clock(), PermissionChecker, AlarmClock
     }
     override fun schedule(id: Long, kind: TriggerKind, revision: Long, at: Instant) {
         if (reject) throw SecurityException()
+        schedules++
         val target = if (kind == TriggerKind.REGULAR) scheduled else snoozes
         target[id] = AlarmTrigger(id, revision, at.toEpochMilli(), kind)
     }
@@ -286,6 +288,36 @@ class AlarmSchedulerTest {
             engine.stop(trigger.key)
             advanceTimeBy(60_000)
             assertEquals(listOf(HistoryEventType.TRIGGERED, HistoryEventType.STOPPED), store.events.map { it.second })
+        }
+    }
+
+    @Test fun recoveryCoalescesGrantAndResumeForRegularAndDisabledOnceSnooze() = runTest {
+        with(Fixture(this)) {
+            engine.snooze(ring().key)
+            val pending = snoozes.getValue(1)
+            engine.save(null, once.copy(time = LocalTime.NOON, days = 127))
+            val regular = scheduled.getValue(2)
+            exact = false
+            snoozes.clear()
+            scheduled.clear()
+            engine.reconcile(Recovery.ACCESS)
+            assertFalse(store.rows.getValue(1).enabled)
+            assertTrue(store.rows.getValue(2).enabled)
+            assertEquals(setOf(1L, 2L), engine.blocked.value)
+            exact = true
+            schedules = 0
+            coroutineScope { repeat(4) { launch { engine.reconcile(Recovery.ACCESS) } } }
+            assertEquals(2, schedules)
+            assertEquals(pending, snoozes[1])
+            assertEquals(regular, scheduled[2])
+            assertTrue(engine.blocked.value.isEmpty())
+            engine.cancelSnooze(pending)
+            engine.enable(store.rows.getValue(2), false)
+            exact = false
+            engine.reconcile(Recovery.ACCESS)
+            exact = true
+            engine.reconcile(Recovery.ACCESS)
+            assertTrue(snoozes.isEmpty() && scheduled.isEmpty())
         }
     }
 

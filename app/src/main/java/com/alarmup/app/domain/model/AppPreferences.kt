@@ -13,6 +13,8 @@ data class AppPreferences(
     val maxSnoozes: Int = 3,
     val rampEnabled: Boolean = false,
     val rampDurationSec: Int = 30,
+    val explained: Set<String> = emptySet(),
+    val attempted: Set<String> = emptySet(),
 ) {
     init {
         require(maxVolume in 0..100 && initialVolume in 0..maxVolume)

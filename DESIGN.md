@@ -261,7 +261,7 @@ Se crean en la **Fase 1**, con `@Preview` en claro, oscuro, texto grande y vario
 | **1** | Tokens, tema, `AppTabBar`/`AppPager`, y el inventario de componentes con sus `@Preview`. Las cinco pestañas existen, vacías y marcadas "pendiente de Fase N". |
 | **2** | Tarjetas, hoja con hora, nombre, días y fecha, avisos de acceso y pantalla mínima con Detener. Ocultar funciones futuras y sección avanzada. Mostrar el bloqueo por permisos separado de la desactivación. |
 | **3** | Pantalla de alarma activa definitiva (§6) y notificaciones. |
-| **4** | Subpantalla Permisos. |
+| **4** | Subpantalla Permisos desde Ajustes y el aviso fijo de Inicio. Explicación contextual única con opción de continuar y cancelación explícita. Los servicios declarativos son informativos. El canal bloqueado dispone de acceso específico. |
 | **5** | Pestañas Sonidos y Vibraciones; opciones avanzadas de la hoja. |
 | **6** | Apariencia y acentos; verificación de contraste de cada combinación. |
 | **7** | Pestaña Historial; omitir/deshacer en la tarjeta. |

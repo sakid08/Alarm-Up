@@ -42,6 +42,7 @@ class AlarmScheduler @Inject constructor(
         playback.release()
     }
     override val active = playback.active
+    private var reconciledExact: Boolean? = null
     private var retry: Job? = null
 
     private suspend fun <T> serialized(action: suspend () -> T): T = withContext(scope.coroutineContext.minusKey(Job)) {
@@ -199,8 +200,9 @@ class AlarmScheduler @Inject constructor(
     }
 
     // A cold delivery can arrive before the first ordinary reconciliation.
-    private suspend fun recoverReservations(now: Long, deliveredAt: Long? = null) {
-        for (t in db.reservations()) {
+    private suspend fun recoverReservations(now: Long, deliveredAt: Long? = null): List<AlarmTrigger> {
+        val reservations = db.reservations()
+        for (t in reservations) {
             if (deliveredAt != null && deliveredAt != t.at) continue
             val alarm = db.get(t.id) ?: continue
             val source = db.orphans().firstOrNull { it.trigger.id == t.id }
@@ -216,6 +218,7 @@ class AlarmScheduler @Inject constructor(
             }
             db.transaction { confirm(alarm, t, source.copy(used = alarm.snoozesUsed)) }
         }
+        return reservations
     }
 
     override suspend fun stop(key: String) = end(key, null)
@@ -281,9 +284,12 @@ class AlarmScheduler @Inject constructor(
     override suspend fun reconcile(mode: Recovery): Unit = serialized {
         val zone = zones.current()
         val now = clock.instant()
+        val exact = permissions.canScheduleExactAlarms()
+        if (mode == Recovery.ACCESS && reconciledExact == exact && failures.value.isEmpty()) return@serialized
+        val ordinary = mode == Recovery.NORMAL || mode == Recovery.ACCESS
         val time = now.toEpochMilli()
         var reevaluate = Long.MAX_VALUE
-        recoverReservations(time)
+        val restored = recoverReservations(time).toSet()
         val snoozes = mutableListOf<AlarmTrigger>()
         val updates = db.transaction {
             val reservedIds = reservations().map { it.id }.toSet()
@@ -293,9 +299,9 @@ class AlarmScheduler @Inject constructor(
             }
             for (alarm in all()) {
                 val t = alarm.snooze() ?: continue
-                val remaining = graceRemaining(t.at, time, mode == Recovery.NORMAL)
+                val remaining = graceRemaining(t.at, time, ordinary)
                 when {
-                    t.at > time -> snoozes.add(t)
+                    t.at > time -> if (t !in restored) snoozes.add(t)
                     remaining > 0 -> reevaluate = minOf(reevaluate, remaining)
                     else -> {
                         record(ActiveAlarm(t, alarm.draft.label), HistoryEventType.MISSED,
@@ -308,7 +314,7 @@ class AlarmScheduler @Inject constructor(
                 val outstanding = pending(alarm.id)
                 val at = outstanding?.first?.at
                 if (at != null && at <= time && mode != Recovery.CLOCK) {
-                    val remaining = graceRemaining(at, time, mode == Recovery.NORMAL)
+                    val remaining = graceRemaining(at, time, ordinary)
                     if (remaining > 0) {
                         reevaluate = minOf(reevaluate, remaining)
                         return@mapNotNull null
@@ -335,10 +341,13 @@ class AlarmScheduler @Inject constructor(
             }
         }
         updates.forEach { program(it) }
+        val pendingIds = snoozes.map { it.id } + updates.map { it.id } + db.reservations().map { it.id }
+        failures.value = failures.value.intersect(pendingIds.toSet())
         snoozes.forEach {
             failures.value = if (runCatching { scheduleSnooze(it) }.isFailure) failures.value + it.id
                 else if (updates.none { row -> row.id == it.id }) failures.value - it.id else failures.value
         }
+        reconciledExact = exact
         retry?.cancel()
         if (reevaluate != Long.MAX_VALUE) retry = scope.launch {
             delay((time + reevaluate - clock.millis()).coerceAtLeast(0))

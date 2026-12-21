@@ -193,6 +193,14 @@ Un `PermissionManager` centralizado. **No** pedir todo al iniciar: pedir cada pe
 
 > Verificar esta tabla contra la documentación oficial vigente durante la Fase 0; las políticas cambian entre versiones.
 
+### Precisiones aprobadas en Fase 4
+
+Se conserva la estrategia de D-02. El estado efectivo se vuelve a consultar a Android, incluido el canal de alarmas desde API 26. Al crear o activar, se presenta como máximo una explicación contextual. Con notificaciones y pantalla completa denegadas, se advierte que los controles pueden no aparecer y se permite continuar o cancelar. Abrir AlarmUp recupera la sesión activa y las acciones permitidas. La expiración permanece vigente.
+
+Los servicios distinguen declaración en el manifiesto, disponibilidad y ejecución. La información de batería se limita a las restricciones consultables y un acceso a la ficha de la aplicación (D-21). El volumen de alarmas a cero genera un aviso (D-12).
+
+Fuentes de Android verificadas para la matriz de compatibilidad — [canales](https://developer.android.com/develop/ui/compose/notifications/channels), [acceso exacto](https://developer.android.com/develop/background-work/services/alarms), [notificaciones desde API 33](https://developer.android.com/develop/ui/views/notifications/notification-permission), [pantalla completa desde API 34](https://developer.android.com/about/versions/14/behavior-changes-14), [servicios](https://developer.android.com/develop/background-work/services/fgs/declare), [restricciones de actividad](https://developer.android.com/reference/android/app/ActivityManager#isBackgroundRestricted()) y [target 37](https://developer.android.com/about/versions/17/behavior-changes-17).
+
 **Pantalla "Permisos"** (dentro de Configuración): estado de alarmas exactas, notificaciones, pantalla completa y servicios, con cuatro estados (Concedido / No concedido / Requiere configuración manual / No disponible), acceso a Ajustes y actualización automática al volver. Sin pantalla completa disponible, usar una notificación alternativa con acceso a la alarma.
 
 **Verificación documental del 18 de diciembre de 2026 para APK y Google Play

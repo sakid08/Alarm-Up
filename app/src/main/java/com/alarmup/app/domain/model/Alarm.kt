@@ -52,6 +52,6 @@ data class ActiveAlarm(
 }
 
 enum class ChangeResult { SAVED, BLOCKED, EXPIRED, STALE, FAILED }
-enum class Recovery { NORMAL, BOOT, CLOCK, RESTORE }
+enum class Recovery { NORMAL, ACCESS, BOOT, CLOCK, RESTORE }
 
 data class Access(val exact: Boolean, val notifications: Boolean, val fullScreen: Boolean)
