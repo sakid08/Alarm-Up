@@ -1,6 +1,11 @@
 package com.alarmup.app.ui.screens.sounds
 
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.ui.res.painterResource
+import com.alarmup.app.domain.usecase.PreviewPhase
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,9 +42,21 @@ fun SoundsScreen() {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         vm.import(uris.map { SoundDocument(it.toString(), fallback) })
     }
+    val activity = LocalActivity.current as ComponentActivity
+    DisposableEffect(activity, vm) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && !activity.isChangingConfigurations) vm.leave()
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose {
+            activity.lifecycle.removeObserver(observer)
+            if (!activity.isChangingConfigurations) vm.leave()
+        }
+    }
     LaunchedEffect(vm) { vm.visit() }
     SoundContent(state, { picker.launch(arrayOf("audio/*", "application/ogg", "application/octet-stream")) },
-        vm::cancel, vm::dismiss, vm::visit, vm::rename, vm::delete, vm::favorite, vm::filter)
+        vm::cancel, vm::dismiss, vm::visit, vm::rename, vm::delete, vm::favorite, vm::filter,
+        vm::toggle, vm::stopPreview)
 }
 
 @Composable
@@ -47,6 +64,7 @@ internal fun SoundContent(
     state: SoundsUiState, pick: () -> Unit, cancel: () -> Unit, dismiss: () -> Unit,
     retry: () -> Unit, rename: (Long, String) -> Unit, delete: (Long) -> Unit,
     favorite: (Long) -> Unit, filter: (SoundFilter) -> Unit,
+    toggle: (Long) -> Unit = {}, stop: () -> Unit = {},
 ) {
     var editing by remember { mutableStateOf<Sound?>(null) }
     var deleting by remember { mutableStateOf(false) }
@@ -115,7 +133,11 @@ internal fun SoundContent(
                         SoundRow(sound.name, if (sound.available) stringResource(R.string.sound_details,
                             sound.format, seconds / 60, seconds % 60) else stringResource(R.string.sound_missing),
                             { deleting = false; editing = sound }, { deleting = true; editing = sound },
-                            sound.isFavorite, { favorite(sound.id) }, { information = sound.id })
+                            sound.isFavorite, { favorite(sound.id) }, { information = sound.id }) {
+                            val phase = state.preview?.takeIf { it.id == sound.id }?.phase
+                            PreviewControls(sound.name, phase, sound.available && !state.running && !state.blocked,
+                                { toggle(sound.id) }, stop)
+                        }
                     }
                 }
             }
@@ -136,6 +158,26 @@ internal fun SoundContent(
 @AppPreviews
 @Composable
 private fun PreviewSounds() = PreviewLibrary(SoundsUiState(emptyList()))
+
+@Composable
+private fun PreviewControls(
+    name: String, phase: PreviewPhase?, enabled: Boolean, toggle: () -> Unit, stop: () -> Unit,
+) {
+    if (phase != PreviewPhase.PREPARING) {
+        IconButton(toggle, enabled = enabled) {
+            val playing = phase == PreviewPhase.PLAYING
+            val action = stringResource(if (playing) R.string.pause else R.string.play)
+            val label = stringResource(R.string.sound_control, action, name)
+            if (playing) Icon(painterResource(R.drawable.ic_pause), label)
+            else Icon(Icons.Default.PlayArrow, label)
+        }
+    }
+    if (phase != null) {
+        IconButton(stop) {
+            Icon(Icons.Default.Close, stringResource(R.string.sound_control, stringResource(R.string.stop), name))
+        }
+    }
+}
 
 @AppPreviews
 @Composable

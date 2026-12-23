@@ -4,6 +4,7 @@ import com.alarmup.app.data.local.db.AlarmUpDatabase
 import com.alarmup.app.data.local.db.entity.SoundEntity
 import com.alarmup.app.di.IoDispatcher
 import com.alarmup.app.domain.gateway.*
+import com.alarmup.app.domain.usecase.AlarmPriority
 import com.alarmup.app.domain.model.*
 import com.alarmup.app.domain.repository.*
 import java.io.IOException
@@ -26,7 +27,12 @@ class SoundLibraryManager @Inject constructor(
     private val engine: AlarmEngine,
     private val clock: Clock,
     @IoDispatcher private val io: CoroutineDispatcher,
-) : SoundRepository {
+    private val priority: AlarmPriority,
+) : SoundRepository, PreviewSource {
+    override suspend fun fileName(id: Long) = withContext(io) {
+        dao.find(id)?.fileName?.takeIf(files::exists) ?: throw SoundFailure(SoundError.MISSING)
+    }
+
     private val dao = db.soundDao()
     private val changes = Mutex()
     private val refresh = MutableStateFlow(0L)
@@ -48,7 +54,10 @@ class SoundLibraryManager @Inject constructor(
         }
     }
 
-    override suspend fun import(document: SoundDocument, progress: (String, Long?, Long) -> Unit) = change {
+    override suspend fun import(document: SoundDocument, progress: (String, Long?, Long) -> Unit) =
+        priority.importing { importOne(document, progress) }
+
+    private suspend fun importOne(document: SoundDocument, progress: (String, Long?, Long) -> Unit) = change {
         engine.active.first { it == null }
         val uuid = UUID.randomUUID().toString()
         val info = documents.describe(document)
@@ -60,7 +69,7 @@ class SoundLibraryManager @Inject constructor(
             val size = documents.read(document) { stream ->
                 files.stage(uuid, stream) { progress(name, info.size, it) }
             }
-            val audio = inspectWhenIdle(engine.active, inspector, uuid)
+            val audio = inspectWhenIdle(engine.active, inspector, uuid, priority)
             currentCoroutineContext().ensureActive()
             val file = files.commit(uuid, audio.format)
             finalName = file
@@ -114,8 +123,11 @@ class SoundLibraryManager @Inject constructor(
 @OptIn(ExperimentalCoroutinesApi::class)
 internal suspend fun inspectWhenIdle(
     active: StateFlow<ActiveAlarm?>, inspector: AudioInspector, uuid: String,
-): AudioInfo = active.transformLatest { alarm ->
-    if (alarm == null) {
+    priority: AlarmPriority,
+): AudioInfo = combine(active, priority.inspection) { alarm, (epoch, reserved) ->
+    epoch to (alarm == null && !reserved)
+}.distinctUntilChanged().transformLatest { (_, idle) ->
+    if (idle) {
         val result = try { Result.success(inspector.inspect(uuid)) }
         catch (e: CancellationException) {
             // An alarm cancels this child. An independent cancellation must reach the caller.

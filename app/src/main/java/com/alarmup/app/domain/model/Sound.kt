@@ -12,7 +12,7 @@ data class Sound(
     val sizeBytes: Long = 0, val createdAt: Long = 0,
 )
 data class AudioInfo(val format: SoundFormat, val durationMs: Long)
-enum class SoundError { ACCESS, READ, EMPTY, LARGE, FORMAT, VIDEO, INCOMPATIBLE, DURATION, PREPARE, TIMEOUT, SPACE, STORAGE, DATABASE, NAME, MISSING }
+enum class SoundError { ACCESS, READ, EMPTY, LARGE, FORMAT, VIDEO, INCOMPATIBLE, DURATION, PREPARE, FOCUS, TIMEOUT, SPACE, STORAGE, DATABASE, NAME, MISSING }
 class SoundFailure(val reason: SoundError, cause: Throwable? = null) : Exception(reason.name, cause)
 
 object SoundNames {

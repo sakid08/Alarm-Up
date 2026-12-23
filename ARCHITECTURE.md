@@ -6,7 +6,15 @@ Cada toque invierte únicamente isFavorite en SQLite. Room v1 mantiene el estado
 
 ## Biblioteca de sonidos de 5.1
 
-SoundsViewModel usa ImportSounds y SoundRepository. SoundLibraryManager implementa el repositorio en data y serializa cambios y recuperación con un Mutex propio. SoundModule enlaza SoundDocumentSource (SAF), SoundFileStore (almacenamiento privado) y AudioInspector (Media3 independiente, silencioso, sin foco ni marcas de AlarmTiming). Solo una inspección por vez. Una sesión activa interrumpe la inspección y permite reintentar la copia ya preparada al terminar. La observación de active no excluye carreras al inicio de la entrega.
+SoundsViewModel usa ImportSounds y SoundRepository. SoundLibraryManager implementa el repositorio en data y serializa cambios y recuperación con un Mutex propio. SoundModule enlaza SoundDocumentSource (SAF), SoundFileStore (almacenamiento privado) y AudioInspector (Media3 independiente, silencioso, sin foco ni marcas de AlarmTiming). Solo una inspección por vez. Una sesión activa interrumpe la inspección y permite reintentar la copia ya preparada al terminar.
+
+## Prioridad y biblioteca de sonidos de 5.2 B
+
+AlarmPriority es único por proceso. AlarmReceiver reserva cada entrega válida y transfiere su identidad por Intent. AlarmService la reclama una sola vez y la libera al completarse el trabajo, incluso ante cancelación. Si el arranque falla, la ruta de fallo conserva la reserva hasta terminar. AlarmPlaybackManager adquiere una reserva independiente antes de publicar cada sesión y la libera al cerrar. El solapamiento mantiene la prioridad durante reemplazos y entregas simultáneas. D-09 y las marcas P-04 siguen en el motor.
+
+La admisión y la revocación usan el mismo estado atómico. Las reservas invalidan el permiso de reproducción y cambian la generación que observa el inspector junto con active. La biblioteca serializa la liberación del reproductor con el inicio de la importación mediante un Mutex que el motor nunca adquiere. ImportSounds protege el lote y SoundLibraryManager protege también la importación directa.
+
+SoundPreviewController identifica cada solicitud y descarta eventos obsoletos. Media3SoundPreviewPlayer abre un HandlerThread al primer uso de la visita, limita la preparación y libera el reproductor en finally. PreviewAudioFocus usa USAGE_MEDIA y una solicitud propia por inicio o reanudación manual. La gestión automática de foco de Media3 está desactivada. Una denegación impide reproducir y una pérdida termina la vista previa. Se conserva la sesión de la actividad durante rotación y se cancela al salir o pasar a segundo plano. La prioridad lógica no mide el tiempo de cese acústico.
 
 Copiar a `filesDir/sounds/.staging/{uuid}.part`, inspeccionar, mover sin sobrescribir y después insertar en Room v1. Ninguna transacción abarca E/S de audio. Si la confirmación es incierta comprobar UUID y conservar el archivo ante duda. Al eliminar, Room retira referencias, DataStore limpia condicionalmente el ID coincidente y después se elimina el archivo privado. Recuperar temporales y huérfanos reconocidos al entrar en Sonidos, fuera del arranque del motor. No eliminar registros de archivos ausentes.
 

@@ -14,6 +14,26 @@ import org.junit.Test
 
 /** Requires an isolated emulator: schedules a real alarm and can produce sound. */
 class AlarmDeliveryTest {
+    // An active session may still be preparing. Never count teardown before playing as success.
+    private fun awaitPlaying(key: String) {
+        val deadline = android.os.SystemClock.elapsedRealtime() + 15_000L
+        val pid = android.os.Process.myPid()
+        var stages = emptyList<String>()
+        do {
+            val logs = ProcessBuilder("logcat", "-d", "-b", "main", "--pid=$pid", "-s", "AlarmTiming:D")
+                .redirectErrorStream(true).start()
+            val lines = logs.inputStream.bufferedReader().use { it.readLines() }
+            check(logs.waitFor() == 0) { "Cannot read local AlarmTiming events" }
+            val delivery = lines.indexOfLast { " received $key " in it }
+            if (delivery >= 0) {
+                stages = lines.drop(delivery + 1).filter { "elapsedMs=" in it }.map { it.substringAfterLast(' ') }
+                if ("playing" in stages) return
+            }
+            Thread.sleep(250)
+        } while (android.os.SystemClock.elapsedRealtime() < deadline)
+        fail("No AlarmTiming playing for $key. Observed stages $stages")
+    }
+
     @Test fun realAlarmStartsAndStops() {
         val args = InstrumentationRegistry.getArguments()
         val cold = args.getString("coldSchedule") == "true"
@@ -36,12 +56,21 @@ class AlarmDeliveryTest {
                 check(row.enabled && row.next != null && vm.blocked.value.isEmpty())
                 return
             }
+            val preview = if (android.os.Build.VERSION.SDK_INT >= 29 && args.getString("previewSmoke") == "true")
+                PreviewFixture(activity) else null
             try {
+                if (android.os.Build.VERSION.SDK_INT >= 29) preview?.start()
                 assertTrue(row.enabled)
                 assertNotNull(row.next)
                 assertTrue(vm.blocked.value.isEmpty())
                 val active = runBlocking { withTimeout(160_000) { vm.active.first { it != null }!! } }
                 assertEquals(row.trigger(), active.trigger)
+                if (android.os.Build.VERSION.SDK_INT >= 29 && preview != null) {
+                    preview.awaitPhase(null)
+                    assertTrue(preview.vm.state.value.blocked)
+                    activity.onActivity { preview.vm.toggle(preview.id) }
+                    assertNull(preview.vm.state.value.preview)
+                }
                 if (args.getString("limitedSmoke") == "true") {
                     assertFalse(initial.access.notifications)
                     assertFalse(initial.access.fullScreen)
@@ -53,6 +82,7 @@ class AlarmDeliveryTest {
                         assertTrue(current!!.canSnooze)
                     }
                 }
+                awaitPlaying(active.trigger.key)
                 Thread.sleep(3000)
                 assertEquals(active.trigger, vm.active.value?.trigger)
                 if (args.getString("notificationSmoke") == "true") {
@@ -81,6 +111,7 @@ class AlarmDeliveryTest {
                     }
                 }
             } finally {
+                if (android.os.Build.VERSION.SDK_INT >= 29) preview?.close()
                 activity.onActivity { vm.state.value.alarms?.singleOrNull()?.let(vm::remove) }
                 runBlocking { withTimeout(15_000) { vm.state.first { it.alarms?.isEmpty() == true } } }
             }

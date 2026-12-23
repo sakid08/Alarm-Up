@@ -13,15 +13,18 @@ import kotlinx.coroutines.*
 
 @AndroidEntryPoint
 class AlarmReceiver : BroadcastReceiver() {
+    @Inject lateinit var priority: com.alarmup.app.domain.usecase.AlarmPriority
     @Inject lateinit var scheduler: AlarmScheduler
     @Inject lateinit var notifications: AlarmNotificationManager
     @Inject @MainDispatcher lateinit var dispatcher: CoroutineDispatcher
 
     override fun onReceive(context: Context, intent: Intent) {
         val trigger = AlarmPendingIntentFactory.read(intent) ?: return
-        scheduler.received(trigger)
+        val ticket = priority.delivery()
         try {
-            context.startForegroundService(Intent(intent).setClass(context, AlarmService::class.java))
+            scheduler.received(trigger)
+            checkNotNull(context.startForegroundService(Intent(intent).setClass(context, AlarmService::class.java)
+                .putExtra(AlarmService.RESERVATION, ticket)))
         } catch (failure: RuntimeException) {
             Log.e("AlarmReceiver", "Foreground start failed", failure)
             val pending = goAsync()
@@ -30,7 +33,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     scheduler.deliver(trigger, serviceFailed = true)
                     notifications.failure()
                 } finally { pending.finish() }
-            }
+            }.invokeOnCompletion { priority.release(ticket) }
         }
     }
 }

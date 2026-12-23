@@ -12,6 +12,7 @@ class AlarmPlaybackManager @Inject constructor(
     private val player: AudioPlayer,
     private val focus: AudioFocus,
     private val vibrator: VibratorGateway,
+    private val priority: com.alarmup.app.domain.usecase.AlarmPriority,
     private val time: PlaybackTime,
 ) {
     private val current = MutableStateFlow<ActiveAlarm?>(null)
@@ -27,14 +28,23 @@ class AlarmPlaybackManager @Inject constructor(
         val run = Session(session, scope, end)
         owner = run
         current.value = session
-        run.start()
+        try {
+            run.start()
+        } catch (failure: Throwable) {
+            release()
+            throw failure
+        }
     }
 
     fun release() {
         val previous = owner ?: return
         owner = null
-        previous.release()
-        current.value = null
+        try {
+            previous.release()
+        } finally {
+            current.value = null
+            priority.release(previous.reservation)
+        }
     }
 
     private inner class Session(
@@ -56,6 +66,7 @@ class AlarmPlaybackManager @Inject constructor(
         var ending = false
         var loaded = false
         var vibrating = false
+        val reservation = priority.reserve()
 
         fun expired() = time.elapsed() >= deadline
         fun valid(): Boolean {

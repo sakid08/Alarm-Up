@@ -50,7 +50,8 @@ class SoundLibraryManagerTest {
                 return AudioInfo(SoundFormat.WAV, 20)
             }
         }
-        val manager = SoundLibraryManager(db, input, files, inspector, prefs, engine, Clock.systemUTC(), Dispatchers.IO)
+        val manager = SoundLibraryManager(db, input, files, inspector, prefs, engine, Clock.systemUTC(),
+            Dispatchers.IO, com.alarmup.app.domain.usecase.AlarmPriority())
         try {
             for (declared in listOf("1", "30000001", "?")) {
                 manager.import(SoundDocument(declared, "fallback")) { _, _, _ -> }

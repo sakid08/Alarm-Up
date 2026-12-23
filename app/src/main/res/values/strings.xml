@@ -191,4 +191,6 @@
     <string name="sound_marked">En favoritos</string>
     <string name="sound_unmarked">Fuera de favoritos</string>
     <string name="sound_present">Archivo presente. Su integridad completa no está verificada.</string>
+    <string name="sound_focus">No se pudo obtener el foco de audio. Inténtalo de nuevo cuando el audio esté disponible.</string>
+    <string name="sound_control">%1$s · %2$s</string>
 </resources>

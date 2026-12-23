@@ -5,7 +5,24 @@ Se actualiza **al cerrar cada fase** y ante cualquier cambio relevante. Las entr
 
 Categorías: `Añadido` · `Cambiado` · `Corregido` · `Eliminado` · `Decisiones` (cambios en decisiones `D-xx`) · `Pruebas`.
 
+## 2026-12-23 · Aprobación provisional de 5.2 B y control reducido
+
+El usuario aprobó provisionalmente la funcionalidad y los resultados automatizados. Se revisaron la integración de importación, biblioteca y vista previa, las reservas del motor, D-09, las acciones y la liberación de recursos con la evidencia existente. Se conservaron los APK y registros fuera del repositorio. P-04 sigue abierta en S1. El control queda pendiente de aprobación antes de planificar 5.3.
+
+## 2026-12-22 · Fase 5.2 B · Vista previa y prioridad lógica
+
+- **Implementado.** Reproducción multimedia independiente sin bucle, pausa con posición, reanudación manual y detención. Sesión de Media3 en hilo dedicado con foco propio. Se detiene al perder foco, cambiar de pestaña, pasar a segundo plano, ocultar la copia o importar. Integración con favoritos y búsqueda de 5.2 A.
+- **Motor.** Alternativa C aprobada. AlarmReceiver reserva cada entrega, AlarmService mantiene la reserva durante el procesamiento y AlarmPlaybackManager protege la sesión hasta su liberación. La alarma no espera al reproductor de biblioteca ni al inspector. Sin cambios en D-09, otras D-xx, Room v1, permisos ni dependencias.
+- **Verificación.** assembleDebug, assembleDebugAndroidTest y lintDebug correctos. Lint con 0 errores y 4 avisos de versiones. Pasaron 47 unitarias y 25 casos instrumentados distintos en API 36.1 mediante AndroidJUnitRunner y ADB en ejecuciones parciales. Incluyen reserva durante bloqueo del reproductor, reemplazo, duplicados, cancelación, pausa rápida, filtro, pérdida de foco, rotación, navegación, segundo plano, liberación del hilo y alarma durante vista previa con acciones de notificación. El ensayo de navegación requirió esperar a que avanzara la animación de Compose. El control de alarma exige ahora la marca playing de su entrega antes de detener.
+- **Pendiente.** P-04 S1, P-02 en observación y control de integración anterior a 5.3. Ver las muestras y límites en KNOWN_ISSUES.md. Se mantiene la campaña física en Fase 8.
+
+## 2026-12-22 · Cambio autorizado de validación en Fase 5
+
+- El usuario suspende la campaña y las herramientas adicionales de automatización física. Se conservan APK, registros, mediciones y evidencias. Las pruebas físicas pendientes pasan a Fase 8 sin darse por superadas y dejan de condicionar el avance a 5.2 B y 5.3.
+- Siguen vigentes la aprobación específica del diseño y de cualquier cambio del motor, el control de integración previo a 5.3 y las validaciones no físicas. Sin implementación de B ni cambios en D-xx o Room v1.
+
 ## 2026-12-21 · Fase 5.2 A · Biblioteca
+
 
 - **Aprobación provisional del usuario.** B1–B4 implementadas, compilación correcta, 58 pruebas satisfactorias (37 unitarias y 21 mediante AndroidJUnitRunner), lint con 0 errores y 17 advertencias. Validación física pendiente. Fase 5.2 abierta y tramo B sin iniciar.
 

@@ -1,6 +1,7 @@
 package com.alarmup.app.ui
 
 import com.alarmup.app.domain.model.*
+import com.alarmup.app.domain.gateway.*
 import com.alarmup.app.domain.repository.SoundRepository
 import com.alarmup.app.domain.usecase.*
 import com.alarmup.app.ui.screens.sounds.SoundsViewModel
@@ -31,7 +32,10 @@ class SoundsViewModelTest {
                 override suspend fun import(document: SoundDocument, progress: (String, Long?, Long) -> Unit) =
                     error("Unexpected import")
             }
-            val vm = SoundsViewModel(library, ImportSounds(library), worker)
+            val gate = AlarmPriority()
+            val controller = SoundPreviewController(gate, PreviewSource { error("Unexpected source") },
+                SoundPreviewPlayer { error("Unexpected preview") }, worker)
+            val vm = SoundsViewModel(library, ImportSounds(library, gate), worker, controller)
             vm.visit()
             runCurrent()
             vm.favorite(1)

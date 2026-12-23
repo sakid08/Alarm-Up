@@ -16,6 +16,8 @@ import kotlinx.coroutines.*
 @AndroidEntryPoint
 class AlarmService : Service() {
     @Inject lateinit var status: com.alarmup.app.domain.gateway.ServiceStatus
+    companion object { const val RESERVATION = "com.alarmup.app.RESERVATION" }
+    @Inject lateinit var priority: com.alarmup.app.domain.usecase.AlarmPriority
     @Inject lateinit var scheduler: AlarmScheduler
     @Inject lateinit var notifications: AlarmNotificationManager
     @Inject @MainDispatcher lateinit var dispatcher: CoroutineDispatcher
@@ -50,6 +52,17 @@ class AlarmService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val ticket = intent?.getLongExtra(RESERVATION, 0L) ?: 0L
+        val reservation = priority.claim(ticket)
+        return try {
+            handleStart(intent, startId, reservation)
+        } catch (failure: Throwable) {
+            priority.release(reservation)
+            throw failure
+        }
+    }
+
+    private fun handleStart(intent: Intent?, startId: Int, reservation: Long): Int {
         lastStart = startId
         scheduler.serviceStarted()
         val trigger = intent?.let(AlarmPendingIntentFactory::read)
@@ -83,7 +96,7 @@ class AlarmService : Service() {
                 handling--
                 if (handling == 0 && scheduler.active.value == null) shutdown()
             }
-        }
+        }.invokeOnCompletion { priority.release(reservation) }
         return START_NOT_STICKY
     }
 

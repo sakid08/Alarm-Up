@@ -46,8 +46,21 @@ class PlaybackTest : AudioPlayer, AudioFocus, VibratorGateway {
         amplitude = amplitudes!![1]
         vibrating = true
     }
+    private val priority = com.alarmup.app.domain.usecase.AlarmPriority()
+
+    @Test fun sessionOutlivesDeliveryAndReleaseIsIdempotent() = runTest {
+        val delivery = priority.delivery()
+        val manager = begin(PlaybackConfig())
+        priority.release(delivery)
+        assertNull(priority.admit())
+        manager.release()
+        manager.release()
+        assertNotNull(priority.admit())
+    }
+
     private fun TestScope.begin(config: PlaybackConfig): AlarmPlaybackManager {
-        val manager = AlarmPlaybackManager(this@PlaybackTest, this@PlaybackTest, this@PlaybackTest) {
+        val manager = AlarmPlaybackManager(this@PlaybackTest, this@PlaybackTest, this@PlaybackTest,
+            priority) {
             testScheduler.currentTime
         }
         manager.start(ActiveAlarm(AlarmTrigger(1, 1, 1000), "", config), this) { _, reason ->

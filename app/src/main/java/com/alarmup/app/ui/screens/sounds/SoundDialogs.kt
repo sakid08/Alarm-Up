@@ -26,6 +26,7 @@ internal val SoundError.message: Int get() = when (this) {
     SoundError.INCOMPATIBLE -> R.string.sound_incompatible
     SoundError.DURATION -> R.string.sound_duration
     SoundError.PREPARE -> R.string.sound_prepare
+    SoundError.FOCUS -> R.string.sound_focus
     SoundError.TIMEOUT -> R.string.sound_timeout
     SoundError.SPACE -> R.string.sound_space
     SoundError.STORAGE -> R.string.sound_storage

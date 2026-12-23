@@ -17,9 +17,11 @@ import com.alarmup.app.ui.theme.*
 fun SoundRow(
     title: String, details: String, onRename: () -> Unit, onDelete: () -> Unit,
     favorite: Boolean, onFavorite: () -> Unit, onInfo: () -> Unit,
+    controls: (@Composable () -> Unit)? = null,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_graphiceq), null, Modifier.padding(end = Space.medium))
+        if (controls != null) controls()
+        else Icon(painterResource(R.drawable.ic_graphiceq), null, Modifier.padding(end = Space.medium))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(details, style = MaterialTheme.typography.bodySmall)

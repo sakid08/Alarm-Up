@@ -4,7 +4,7 @@ import com.alarmup.app.data.repository.inspectWhenIdle
 import com.alarmup.app.domain.gateway.AudioInspector
 import com.alarmup.app.domain.model.*
 import com.alarmup.app.domain.repository.SoundRepository
-import com.alarmup.app.domain.usecase.ImportSounds
+import com.alarmup.app.domain.usecase.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.test.*
@@ -35,7 +35,7 @@ class ImportSoundsTest {
         val library = Library()
         val input = listOf("a", "bad", "a", "full", "b")
         var state = ImportProgress(0)
-        ImportSounds(library)(input.map { SoundDocument(it, it) }) { state = it }
+        ImportSounds(library, AlarmPriority())(input.map { SoundDocument(it, it) }) { state = it }
         assertEquals(input.take(4), library.seen)
         assertEquals(2, state.accepted)
         assertEquals(listOf("bad", "full"), state.issues.map { it.name })
@@ -45,7 +45,7 @@ class ImportSoundsTest {
         val library = Library()
         var state = ImportProgress(0)
         try {
-            ImportSounds(library)(listOf("a", "cancel", "b").map { SoundDocument(it, it) }) { state = it }
+            ImportSounds(library, AlarmPriority())(listOf("a", "cancel", "b").map { SoundDocument(it, it) }) { state = it }
             fail()
         } catch (_: CancellationException) {
             assertEquals(1, state.accepted)
@@ -67,16 +67,17 @@ class ImportSoundsTest {
                 } finally { released++ }
             }
         }
-        val job = async { inspectWhenIdle(active, inspector, "sound") }
+        val priority = AlarmPriority()
+        val job = async { inspectWhenIdle(active, inspector, "sound", priority) }
         runCurrent()
         assertEquals(0, count)
         active.value = null
         runCurrent()
-        active.value = alarm
+        val pending = priority.delivery()
         runCurrent()
         assertEquals(1, released)
         assertFalse(job.isCompleted)
-        active.value = null
+        priority.release(pending)
         assertEquals(100L, job.await().durationMs)
         assertEquals(2, released)
     }

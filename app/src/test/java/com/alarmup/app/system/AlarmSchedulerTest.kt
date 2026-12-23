@@ -77,7 +77,8 @@ private class Fixture(scope: TestScope) : Clock(), PermissionChecker, AlarmClock
     val once = AlarmDraft(LocalTime.of(7, 0), "A")
     private val zones = TimeZoneProvider { zoneId }
     val engine = AlarmScheduler(store, this, this, this, NextOccurrenceCalculator(zones), zones,
-        this, AlarmPlaybackManager(this, this, this) { scope.testScheduler.currentTime }, DeleteAlarm(store, this), StandardTestDispatcher(scope.testScheduler))
+        this, AlarmPlaybackManager(this, this, this, com.alarmup.app.domain.usecase.AlarmPriority()) { scope.testScheduler.currentTime },
+        DeleteAlarm(store, this), StandardTestDispatcher(scope.testScheduler))
     override fun instant() = now
     override fun getZone() = ZoneOffset.UTC
     override fun withZone(zone: ZoneId): Clock = Clock.fixed(now, zone)

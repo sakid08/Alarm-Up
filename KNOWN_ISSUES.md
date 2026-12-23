@@ -1,5 +1,30 @@
 # KNOWN_ISSUES
 
+## 2026-12-22 · Fase 5.2 B · Validación en emulador
+
+**P-04 S1 abierta.** API 36.1 sin salida de audio, proceso abierto. Milisegundos desde la hora objetivo, sumando lateMs a los intervalos monotónicos desde received. Cada fila representa una entrega individual. Las dos versiones respetaron D-09 en las trazas.
+
+| APK y condición | Entrega | scheduled | buildPlayer | prepare | playing |
+|---|---:|---:|---:|---:|---:|
+| 5.2 B con vista previa, 13:12 | 108 | 512 | 562 | 570 | 897 |
+| 5.2 B sin vista previa, 13:16 | 87 | 695 | 887 | 2376 | Sin marca |
+| 5.2 B sin vista previa, 13:21 | 80 | 441 | 635 | 2005 | 3765 |
+| 5.2 A fa2dfff sin vista previa, 13:26 | 103 | 528 | 641 | 1585 | 2844 |
+
+El control de las 13:16 pasó en el runner, pero el test detenía tras tres segundos de sesión activa y Media3 registró release 1951 ms después de prepare sin playing. Hubo fotogramas omitidos y un aviso de Handler tras la liberación. Se excluye la muestra de inicio. El test reforzado exige playing del mismo proceso y entrega antes de detener, con un límite de observación de 15 s exclusivo del test. Ambos controles posteriores pasaron.
+
+En los controles completos sin previsualización, el tiempo hasta buildPlayer se mantuvo prácticamente estable (641 ms en A y 635 ms en B). De buildPlayer a playing transcurrieron 2203 ms en A y 3130 ms en B. La diferencia total fue de 921 ms. El posible efecto del calentamiento de Media3 es una hipótesis sin confirmar. Estas muestras aisladas no permiten confirmar ni descartar una regresión. P-04 sigue abierta con severidad S1. El emulador no mide el inicio ni el cese acústicos.
+
+**Control reducido del 2026-12-23.** La prueba reforzada verifica la clave recibida, el PID y una marca playing posterior en el escenario aislado. La marca playing no incluye la clave, por lo que no individualiza entregas solapadas. La cobertura de concurrencia procede de las pruebas deterministas. Quedan sin demostración directa la liberación si Android acepta el arranque y nunca entrega el Intent al servicio y la latencia bajo carga comparable. Evidencias externas en AlarmUp-PhysicalValidation/P04-52B-20261223, con SHA256SUMS.txt.
+
+**P-02 en observación.** Primer arranque de instrumentación interrumpido antes del caso por BIND APPLICATION ANR en AlarmUp y ANR de servicios de Google durante el arranque del emulador. El caso pasó al repetirlo. La causa sigue sin aislar.
+
+## 2026-12-22 · Validación física aplazada por decisión del usuario
+
+P-04 sigue abierta con severidad S1. P-02 continúa en observación, P-03 pendiente de confirmación y P-01 pendiente. Se conservan los estados individuales de R-01 a R-14. La campaña de latencia, la calibración acústica y las demás comprobaciones físicas pendientes se recuperarán en Fase 8.
+
+El usuario confirmó manualmente que Detener y Posponer funcionaron con la app abierta y cerrada y con la pantalla encendida y apagada en el HONOR DNY-NX9. Se conservan seis registros confirmados y los intentos de D02 con captura incompleta por el fallo de comprobación de actividad visible. Esta observación no cuantifica la latencia audible ni acredita la coexistencia con futuras vistas previas.
+
 ## Fase 5.2 A · 2026-12-21
 
 - P-02 sigue en observación. No se ha aislado la causa de los ANR. Medir en hardware el coste de reconstruir claves al cambiar la colección de Room, incluidos los cambios de favoritos. Evaluar posibles optimizaciones en Fase 8 si la evidencia lo justifica. Los tiempos de la JVM local excluyen Room, almacenamiento y renderizado y no son límites funcionales.

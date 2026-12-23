@@ -18,6 +18,8 @@ data class SoundsUiState(
     val error: SoundError? = null,
     val progress: ImportProgress? = null,
     val running: Boolean = false,
+    val preview: SoundPreviewState? = null,
+    val blocked: Boolean = false,
     val cancelled: Boolean = false,
 )
 
@@ -25,6 +27,7 @@ data class SoundsUiState(
 class SoundsViewModel @Inject constructor(
     private val library: SoundRepository, private val importer: ImportSounds,
     @DefaultDispatcher private val worker: CoroutineDispatcher,
+    private val controller: SoundPreviewController,
 ) : ViewModel() {
     private val filters = MutableStateFlow(SoundFilter())
     private val mutable = MutableStateFlow(SoundsUiState())
@@ -32,15 +35,37 @@ class SoundsViewModel @Inject constructor(
     private var batch: Job? = null
     private var observation: Job? = null
 
+    init {
+        viewModelScope.launch { controller.state.collect { preview -> mutable.update { it.copy(preview = preview) } } }
+        viewModelScope.launch(worker) { controller.blocked.collect { blocked -> mutable.update { it.copy(blocked = blocked) } } }
+        viewModelScope.launch { controller.errors.collect { error -> mutable.update { it.copy(error = error) } } }
+    }
+
+    fun toggle(id: Long) {
+        val ui = state.value
+        if (!ui.running && ui.sounds?.any { it.id == id && it.available } == true) {
+            controller.toggle(viewModelScope, id)
+        }
+    }
+
+    fun stopPreview() = controller.stop()
+    fun leave() = controller.leave()
+    override fun onCleared() = leave()
+
     fun visit() {
         if (observation?.isActive != true) observation = viewModelScope.launch {
             library.observe()
                 .map { FilterSounds(it) to it.isEmpty() }
                 .combine(filters) { (index, empty), filter -> Triple(index(filter), empty, filter) }
                 .flowOn(worker)
-                .catch { mutable.update { it.copy(error = SoundError.DATABASE) } }
+                .catch { stopPreview(); mutable.update { it.copy(error = SoundError.DATABASE) } }
                 .collect { (list, empty, filter) ->
-                    if (filter == filters.value) mutable.update { it.copy(sounds = list, libraryEmpty = empty) }
+                    if (filter == filters.value) {
+                        controller.id?.let { id ->
+                            if (list.none { it.id == id && it.available }) stopPreview()
+                        }
+                        mutable.update { it.copy(sounds = list, libraryEmpty = empty) }
+                    }
                 }
         }
         action { library.recover() }
@@ -48,6 +73,7 @@ class SoundsViewModel @Inject constructor(
 
     fun import(documents: List<SoundDocument>) {
         if (documents.isEmpty() || batch?.isActive == true) return
+        stopPreview()
         mutable.update { it.copy(progress = ImportProgress(documents.size), running = true, cancelled = false) }
         batch = viewModelScope.launch {
             try {
@@ -70,7 +96,10 @@ class SoundsViewModel @Inject constructor(
     fun cancel() { batch?.cancel() }
     fun dismiss() { mutable.update { it.copy(error = null, progress = if (it.running) it.progress else null) } }
     fun rename(id: Long, name: String) = action { library.rename(id, name) }
-    fun delete(id: Long) = action { library.delete(id) }
+    fun delete(id: Long) = action {
+        if (controller.id == id) stopPreview()
+        library.delete(id)
+    }
 
     private fun action(operation: suspend () -> Unit) {
         viewModelScope.launch {

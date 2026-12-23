@@ -12,6 +12,31 @@ import org.junit.Test
 class SoundsScreenTest {
     @get:Rule val rule = createComposeRule()
 
+    @Test fun previewActionsUseIdentityAndDisableDuringImport() {
+        val row = Sound(9, "Tono", "WAV", 2000, true)
+        val ui = androidx.compose.runtime.mutableStateOf(SoundsUiState(listOf(row)))
+        var tapped = 0L
+        var stopped = false
+        rule.setContent {
+            AlarmUpTheme {
+                SoundContent(ui.value, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, { tapped = it }, { stopped = true })
+            }
+        }
+        rule.onNodeWithContentDescription("Reproducir · Tono").performClick()
+        rule.runOnIdle {
+            assertEquals(9L, tapped)
+            ui.value = ui.value.copy(preview = com.alarmup.app.domain.usecase.SoundPreviewState(
+                9, com.alarmup.app.domain.usecase.PreviewPhase.PLAYING))
+        }
+        rule.onNodeWithContentDescription("Pausar · Tono").assertExists()
+        rule.onNodeWithContentDescription("Detener · Tono").performClick()
+        rule.runOnIdle {
+            assertTrue(stopped)
+            ui.value = ui.value.copy(running = true, preview = null)
+        }
+        rule.onNodeWithContentDescription("Reproducir · Tono").assertIsNotEnabled()
+    }
+
     @Test fun unavailableFavoriteShowsMetadata() {
         var tapped = 0L
         val row = Sound(7, "Café", "FLAC", 65000, false, true, 1500000, 1700000000000)
